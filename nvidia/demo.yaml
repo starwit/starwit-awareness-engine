@@ -1,21 +1,22 @@
-apiVersion: apps/v1
-kind: Deployment
+apiVersion: batch/v1
+kind: Job
 metadata:
   name: nvidia-test
 spec:
-  replicas: 5
-  selector:
-    matchLabels:
-      app: nvidia-test
+  completions: 5
+  parallelism: 5
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 120
   template:
     metadata:
       labels:
         app: nvidia-test
     spec:
       runtimeClassName: nvidia
+      restartPolicy: Never
       containers:
       - name: cuda-container
-        image: nvcr.io/nvidia/k8s/cuda-sample:vectoradd-cuda10.2
+        image: nvcr.io/nvidia/k8s/cuda-sample:vectoradd-cuda12.5.0
         resources:
           limits:
             nvidia.com/gpu: 1
