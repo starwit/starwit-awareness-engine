@@ -23,6 +23,12 @@
     ```sh
     kubectl apply -f nvidia.runtime-class.yaml
     ```
+- Label the GPU node(s)\
+  The device-plugin DaemonSet only schedules on nodes with this label (or on nodes labeled by Node Feature Discovery,
+  which we don't use). Without it, the DaemonSet has no pods and the node has no `nvidia.com/gpu` resource.
+    ```sh
+    kubectl label node <gpu-node> nvidia.com/gpu.present=true
+    ```
 - Install nvidia-device-plugin (and enable CUDA time slicing)
     ```sh
     helm repo add nvdp https://nvidia.github.io/k8s-device-plugin
@@ -31,6 +37,7 @@
         --namespace nvidia-device-plugin --create-namespace \
         --version 0.20.2 -f nvidia-device-plugin.values.yaml
     ```
+    Verify: `kubectl describe node <gpu-node> | grep nvidia.com/gpu` should show `nvidia.com/gpu: <number of GPUs × 10>` (time slicing replicas are per physical GPU, e.g. 20 for two GPUs)
 - Disable upgrades for nvidia driver components (fill in the correct nvidia driver version from above)
     ```sh
     sudo apt-mark hold nvidia-driver-620-server-open \
@@ -56,3 +63,13 @@
     - make it the node's default runtime by adding `default-runtime: nvidia` to `/etc/rancher/k3s/config.yaml` (or `--default-runtime nvidia`) and restarting K3s. Then `runtimeClassName` is not needed anymore, but all pods on that node run through the nvidia runtime (usually harmless).
 - Fabric Manager (mentioned in the K3s docs) is only needed for NVSwitch-based multi-GPU systems (HGX/DGX), not for regular PCIe GPUs.
 - Alternative: The NVIDIA GPU Operator can manage driver, toolkit and device plugin in-cluster. For a few nodes with host-installed drivers it adds more complexity than it saves (and needs K3s-specific containerd paths), so we don't use it.
+
+# Possible simplification (not done yet)
+As long as we only run a few GPU workloads that we fully control, the device plugin is probably not needed at all.
+Time slicing does not add any isolation; it only lets Kubernetes hand out each GPU multiple times. GPU sharing works the same without it.
+Instead, each GPU pod would set `runtimeClassName: nvidia` and choose its GPU(s) directly via the env var
+`NVIDIA_VISIBLE_DEVICES` (GPU UUID from `nvidia-smi -L`, or `all`), without requesting `nvidia.com/gpu`.
+This would also allow pinning workloads to a specific GPU, which the device plugin can't do.
+Downsides: The scheduler doesn't know about GPUs anymore (no GPU accounting, pods need a `nodeSelector` on multi-node clusters),
+and any pod using the nvidia runtime can access any GPU.
+Switching would require adapting the GPU workloads (e.g. the helm charts), so it is postponed for now.
