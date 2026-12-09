@@ -32,7 +32,7 @@ For a working (basic) pipeline you need (at least) the following components runn
 For the video source you either need to have a video stream readily available (and configure its uri accordingly) or you can use the streaming-server compose service, which will play a video file on demand (that you have to mount, that is what `VIDEO_PATH` in `.env` is for).\
 **Caution:** Do not try to mount the video file directly into the video source container. This is currently not supported as the video source relies on the source to pace itself, the video source will read frames as fast as possible!
 
-If you have a Nvidia GPU in your system, you can try changing the `device` on object-detector and -tracker from `cpu` to `cuda`. No guarantees whether that will work!
+If you have a Nvidia or Intel GPU in your system, you can let the object-detector use it (see [How-To Use Nvidia GPU](#how-to-use-nvidia-gpu) and [How-To Use Intel GPU](#how-to-use-intel-gpu) below). The object-tracker `device` can also be changed from `cpu` to `cuda`. No guarantees whether that will work!
 
 ## Visual Pipeline Introspection
 The `sae-watch` tool from [sae-introspection](https://github.com/starwit/sae-introspection) can be used to visually look into the data flows within the pipeline. See more detailed description in its readme.
@@ -54,3 +54,15 @@ The `sae-watch` tool from [sae-introspection](https://github.com/starwit/sae-int
   ```
 - Configure application to use Nvidia CUDA
   - In the case of `object-detector` change `model.device` in its settings file (by default at `./object-detector/object-detector.settings.yaml`) from `cpu` to `cuda`
+    and switch to the `cuda` image variant by setting `OBJECT_DETECTOR_VARIANT=cuda` in `.env` (the default `cpu` variant cannot use the GPU).
+    The model must be a PyTorch (`.pt`) or TensorRT (`.engine`) model. The host needs Nvidia driver >= 570
+
+## How-To Use Intel GPU
+- Set `OBJECT_DETECTOR_VARIANT=openvino` in `.env`
+- Pass the GPU into the `object-detector` service (if the container cannot open the device, also add the host's `render` group via `group_add`):
+  ```yaml
+  devices:
+    - /dev/dri
+  ```
+- In `./object-detector/object-detector.settings.yaml` set `model.device` to `intel:gpu` and `model.weights_path` to an OpenVINO model
+  (e.g. an `*_openvino_model` directory mounted into the container; `.pt` models do not work on Intel GPUs)

@@ -40,7 +40,7 @@ services:
         condition: service_healthy
 
   object-detector:
-    image: ${IMAGE_REGISTRY}/sae-object-detector:${OBJECT_DETECTOR_VERSION}
+    image: ${IMAGE_REGISTRY}/sae-object-detector:${OBJECT_DETECTOR_VERSION}-${OBJECT_DETECTOR_VARIANT:?set OBJECT_DETECTOR_VARIANT in .env (cpu, cuda or openvino)}
     volumes:
       - ./object-detector/object-detector-was.settings.yaml:/code/settings.yaml
       - ${WAS_MODEL_PATH}:/code/model.pt
