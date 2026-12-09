@@ -47,19 +47,13 @@ EOF
 # Changelog
 **Breaking changes (esp. with regard to config format) should only happen on major version bumps (i.e. you should be fine with just upgrading in all other cases)**
 ## 15.0.0
-- **Breaking:** Update `object-detector` from 4.3.0 to 5.0.0 (see its [changelog](https://github.com/starwit/object-detector#changelog), incl. the changes of 4.3.1)
-  - The image is published per hardware variant only (`<version>-cuda`, `<version>-openvino`, `<version>-cpu`; no plain `<version>` tag anymore). The chart appends the variant to `objectDetector.image.tag`:
-    it is derived from `settingsYaml.model.device` (`cuda*` -> `cuda`, `intel*` -> `openvino`, otherwise `cpu`) or can be set explicitly with the new value `objectDetector.image.variant`.
-    Rendering fails if the variant does not fit the device (e.g. device `cuda` with variant `cpu`)
-  - Only `yolov8n.pt` and `yolov8m.pt` are bundled with the image (no longer `yolov8s/l/x.pt`)
-  - `max_batch_interval` is removed (ignored if still set); `max_batch_size` is optional and defaults to the TensorRT engine's maximum, 1 on device `cpu` or 8 otherwise. New settings `decode_workers` and `model.cpu_threads`
-  - Nvidia: requires driver >= 570 (GPUs older than Turing are no longer supported); TensorRT engines built for another GPU must be rebuilt
-  - New metrics `object_detector_decode_duration`, `_preprocess_duration`, `_inference_duration` and `_postprocess_duration`; `object_detector_get_duration` now covers the full processing time per frame
-  - Migration:
-    - If you override `objectDetector.image.tag`, set it to the plain version (e.g. `5.0.0`, not `5.0.0-cuda`) and let the device select the variant (or set `objectDetector.image.variant`). Tags before 5.0.0 have no variant suffix and therefore do not work with this chart version
-    - TensorRT weights images (`customWeights.imageTag` `*-trrt-*` / `*-tensorrt`) need device `cuda` (-> `cuda` variant); OpenVINO weights images need device `intel:gpu` (-> `openvino` variant) or `intel:cpu` / `cpu` (`openvino` or `cpu` variant)
-    - If you used `yolov8s.pt`, `yolov8l.pt` or `yolov8x.pt`, switch to `yolov8n.pt` / `yolov8m.pt` or provide the weights via `customWeights`
-- SAE Overview dashboard: the object-detector panel now shows the end-to-end frame latency (`object_detector_get_duration`); a new panel shows the per-step durations (decode, preprocess, inference, postprocess, publish) and the batch size
+- **Breaking:** Update `object-detector` to 5.0.0 (much higher throughput; see its [changelog](https://github.com/starwit/object-detector#changelog))
+  - The image variant matching `model.device` (`cuda`, `openvino` or `cpu`) is selected automatically; override with `objectDetector.image.variant`.
+    If you override `objectDetector.image.tag`, use the plain version (e.g. `5.0.0`, not `5.0.0-cuda`)
+  - Only `yolov8n.pt` and `yolov8m.pt` are shipped (provide other weights via `customWeights`)
+  - Nvidia GPUs need driver >= 570
+  - `max_batch_interval` is removed; new optional settings `decode_workers` and `model.cpu_threads`
+- SAE Overview dashboard: object-detector panel shows end-to-end frame latency; new panel with per-step durations
 
 ## 14.1.0
 - Update `redis-writer` to 2.2.0 (update `vision-lib` to 1.4.0; add config option `target_redis.b64_encode` (default `true`); if set to `false`, raw protobuf bytes are written to field `proto_data` instead of base64 into `proto_data_b64`)
