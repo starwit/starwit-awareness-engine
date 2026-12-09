@@ -93,6 +93,8 @@ axisAdapter:
 
 objectDetector:
   enabled: true                             # If the object-detector should be deployed (e.g. set to false in AXIS-only deployments, see axisAdapter above)
+  #image:
+  #  variant: ""                            # Image variant: cuda, openvino or cpu (image tag becomes <tag>-<variant>). Leave empty to derive it from model.device (cuda* -> cuda, intel* -> openvino, else cpu)
   customWeights:
     enabled: false                          # Whether to inject custom weights from init container (into custom_weights/*)
     imageTag: weights-image-tag             # Which tag of the starwitorg/sae-object-detector-weights image to use
@@ -102,11 +104,15 @@ objectDetector:
   settingsYaml:
     log_level: INFO                         # Options: ERROR, WARNING, INFO, DEBUG
     model:
-      weights_path: custom_weights/xyz      # Which weights to load. yolov8[nsmlx].pt are shipped with the object-detector. For custom weights see above.
-      device: cpu                           # Options: cpu, cuda (uses gpu; needs proper setup; see README)
+      weights_path: custom_weights/xyz      # Which weights to load. yolov8n.pt and yolov8m.pt are shipped with the object-detector. For custom weights see above.
+      device: cpu                           # Options: cpu; cuda / cuda:N (Nvidia GPU; .pt or TensorRT .engine model; cuda image variant); intel:gpu (OpenVINO model; openvino image variant; see intelGpuDriver); intel:cpu (OpenVINO model)
       nms_agnostic: false                   # Whether to use class-agnostic non-maximum suppression (NMS) (for overlapping detections)
       inference_size: [ 640, 640 ]          # What resolution the image will be downscaled to before object-detection inference (should be square and a multiple of 32)
       classes: [ 2 ]                        # Which object classes to detect (refer to coco object classes)
+      #fp16: false                          # Half precision inference for PyTorch models on cuda (TensorRT engines have their precision built in)
+      #cpu_threads: 4                       # CPU threads for inference with device cpu; delete property to use all physical cores
+    #max_batch_size: 8                      # Upper limit for batches (they form from the frames that queue up while the model is busy); delete property to use the TensorRT engine's maximum, 1 on device cpu, 8 otherwise
+    #decode_workers: 4                      # Threads decoding input frames in parallel to inference
     drop_edge_detections: false             # Drop detections touching the frame borders
     redis:
       stream_ids:
