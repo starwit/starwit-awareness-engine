@@ -34,6 +34,28 @@ For the video source you either need to have a video stream readily available (a
 
 If you have a Nvidia or Intel GPU in your system, you can let the object-detector use it (see [How-To Use Nvidia GPU](#how-to-use-nvidia-gpu) and [How-To Use Intel GPU](#how-to-use-intel-gpu) below). The object-tracker `device` can also be changed from `cpu` to `cuda`. No guarantees whether that will work!
 
+### Local changes
+Keep machine-specific changes (GPU `deploy` blocks, custom model mounts, different settings, ...) out of the tracked files by putting them into `docker-compose.override.yml` (gitignored).
+`docker compose up` loads it automatically on top of `docker-compose.yml` (but not with `-f`, unless you pass both files, and not in the `-with-*` variants, which `include` `docker-compose.yml`).
+Single settings of a stage can be overridden with environment variables (nested keys joined by `__`; lists and `null` as JSON, e.g. `[2, 5]`); all other settings still come from the mounted settings file, e.g.:
+```yaml
+services:
+  object-detector:
+    image: ${IMAGE_REGISTRY}/sae-object-detector:${OBJECT_DETECTOR_VERSION}-cuda
+    environment:
+      MODEL__DEVICE: cuda
+      MODEL__CLASSES: "null"                  # disable class filter
+      MODEL__CONFIDENCE_THRESHOLD: "0.4"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+```
+Check the merged result with `docker compose config`.
+
 ## Visual Pipeline Introspection
 The `sae-watch` tool from [sae-introspection](https://github.com/starwit/sae-introspection) can be used to visually look into the data flows within the pipeline. See more detailed description in its readme.
 
