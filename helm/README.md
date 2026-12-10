@@ -46,7 +46,7 @@ EOF
 
 # Changelog
 **Breaking changes (esp. with regard to config format) should only happen on major version bumps (i.e. you should be fine with just upgrading in all other cases)**
-## Unreleased
+## 15.0.1
 - Update `object-detector` to 5.0.1 (fixes crash under load with static OpenVINO models)
 
 ## 15.0.0
