@@ -79,6 +79,13 @@ Hard-code valkey service port (for now)
 {{- end }}
 
 {{/*
+Valkey image exactly as the valkey subchart renders it (incl. image.* and global.imageRegistry overrides)
+*/}}
+{{- define "sae.valkeyImage" -}}
+{{- include "valkey.image" .Subcharts.valkey | trim -}}
+{{- end }}
+
+{{/*
 Derive valkey metrics service name
 */}}
 {{- define "sae.nodeExporterServiceName" -}}

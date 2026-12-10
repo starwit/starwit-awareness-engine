@@ -54,6 +54,7 @@ EOF
   - Nvidia GPUs need driver >= 570
   - `max_batch_interval` is removed; new optional settings `decode_workers` and `model.cpu_threads`
 - SAE Overview dashboard: object-detector panel shows end-to-end frame latency; new panel with per-step durations
+- `wait-for-valkey` init containers use the same image as Valkey and a 2s connect timeout (fixes multi-minute hangs on startup)
 
 ## 14.1.0
 - Update `redis-writer` to 2.2.0 (update `vision-lib` to 1.4.0; add config option `target_redis.b64_encode` (default `true`); if set to `false`, raw protobuf bytes are written to field `proto_data` instead of base64 into `proto_data_b64`)

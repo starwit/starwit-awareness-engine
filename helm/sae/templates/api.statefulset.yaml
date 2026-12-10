@@ -29,8 +29,8 @@ spec:
         {{- toYaml $.Values.podSecurityContext | nindent 8 }}
       initContainers:
         - name: wait-for-valkey
-          image: valkey/valkey:7.2.6-alpine
-          command: ["sh", "-c", "while ! redis-cli -h {{ include "sae.valkeyServiceName" $ }} ping ; do echo \"$(date -Iseconds) - still waiting for valkey\"; sleep 1; done"]
+          image: {{ include "sae.valkeyImage" $ }}
+          command: ["sh", "-c", "while ! valkey-cli -t 2 -h {{ include "sae.valkeyServiceName" $ }} ping ; do echo \"$(date -Iseconds) - still waiting for valkey\"; sleep 1; done"]
       containers:
         - name: {{ $instanceName }}
           securityContext:
