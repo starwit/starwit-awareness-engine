@@ -86,6 +86,15 @@ Valkey image exactly as the valkey subchart renders it (incl. image.* and global
 {{- end }}
 
 {{/*
+Init container that blocks until valkey answers a ping (expects the root context)
+*/}}
+{{- define "sae.waitForValkeyInitContainer" -}}
+- name: wait-for-valkey
+  image: {{ include "sae.valkeyImage" . }}
+  command: ["sh", "-c", "while ! valkey-cli -t 2 -h {{ include "sae.valkeyServiceName" . }} ping ; do echo \"$(date -Iseconds) - still waiting for valkey\"; sleep 1; done"]
+{{- end }}
+
+{{/*
 Derive valkey metrics service name
 */}}
 {{- define "sae.nodeExporterServiceName" -}}

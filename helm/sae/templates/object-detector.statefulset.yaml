@@ -50,9 +50,7 @@ spec:
       runtimeClassName: nvidia
       {{- end }}
       initContainers:
-        - name: wait-for-valkey
-          image: {{ include "sae.valkeyImage" $ }}
-          command: ["sh", "-c", "while ! valkey-cli -t 2 -h {{ include "sae.valkeyServiceName" $ }} ping ; do echo \"$(date -Iseconds) - still waiting for valkey\"; sleep 1; done"]
+        {{- include "sae.waitForValkeyInitContainer" $ | nindent 8 }}
         {{- if .customWeights.enabled }}
         - name: install-model-weights
           image: starwitorg/sae-object-detector-weights:{{ .customWeights.imageTag }}
