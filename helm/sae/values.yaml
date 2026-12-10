@@ -89,7 +89,7 @@ axisAdapter:
 objectDetector:
   image:
     repository: starwitorg/sae-object-detector
-    tag: 5.0.0
+    tag: 5.0.1
     variant: ""         # cuda | openvino | cpu; empty -> derived from settingsYaml.model.device (cuda* -> cuda, intel* -> openvino, else cpu)
   enabled: true
   customWeights:

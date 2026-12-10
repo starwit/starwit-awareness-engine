@@ -46,6 +46,9 @@ EOF
 
 # Changelog
 **Breaking changes (esp. with regard to config format) should only happen on major version bumps (i.e. you should be fine with just upgrading in all other cases)**
+## Unreleased
+- Update `object-detector` to 5.0.1 (fixes crash under load with static OpenVINO models)
+
 ## 15.0.0
 - **Breaking:** Update `object-detector` to 5.0.0 (much higher throughput; see its [changelog](https://github.com/starwit/object-detector#changelog))
   - The image variant matching `model.device` (`cuda`, `openvino` or `cpu`) is selected automatically; override with `objectDetector.image.variant`.
