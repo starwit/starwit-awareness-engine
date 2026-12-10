@@ -28,9 +28,7 @@ spec:
     spec:
       serviceAccountName: {{ include "sae.serviceAccountName" $ }}
       initContainers:
-        - name: wait-for-valkey
-          image: valkey/valkey:7.2.6-alpine
-          command: ["sh", "-c", "while ! redis-cli -h {{ include "sae.valkeyServiceName" $ }} ping ; do echo \"$(date -Iseconds) - still waiting for valkey\"; sleep 1; done"]
+        {{- include "sae.waitForValkeyInitContainer" $ | nindent 8 }}
       containers:
         {{- with $rootConfig.gpsdSidecar }}
         {{- if .enabled }}

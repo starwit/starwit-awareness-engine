@@ -40,10 +40,22 @@ EOF
   | sed -E 's/^.*image: *"?([^"]+)"?.*$/\1/; /^[^/]+$/s|^|docker.io/library/|; /^(localhost|[^/]*[.:][^/]*)\//!s|^|docker.io/|' \
   | sort -u
 ```
+**Note:** The `object-detector` image comes in one variant per hardware (`<version>-cuda`, `<version>-openvino`, `<version>-cpu`), chosen by `objectDetector.settingsYaml.model.device` (or `objectDetector.image.variant`). With chart defaults the list contains the `-cpu` variant; append e.g. `--set objectDetector.image.variant=cuda` (Nvidia) or `--set objectDetector.image.variant=openvino` (Intel GPU) to the `helm template` command to list the image you actually deploy.
+
 **Note:** If you use custom model weights for `object-detector` (`objectDetector.customWeights.enabled`), you also need to pull the weights image `docker.io/starwitorg/sae-object-detector-weights:<objectDetector.customWeights.imageTag>`, which is not part of the list above.
 
 # Changelog
 **Breaking changes (esp. with regard to config format) should only happen on major version bumps (i.e. you should be fine with just upgrading in all other cases)**
+## 15.0.0
+- **Breaking:** Update `object-detector` to 5.0.0 (much higher throughput; see its [changelog](https://github.com/starwit/object-detector#changelog))
+  - The image variant matching `model.device` (`cuda`, `openvino` or `cpu`) is selected automatically; override with `objectDetector.image.variant`.
+    If you override `objectDetector.image.tag`, use the plain version (e.g. `5.0.0`, not `5.0.0-cuda`)
+  - Only `yolov8n.pt` and `yolov8m.pt` are shipped (provide other weights via `customWeights`)
+  - Nvidia GPUs need driver >= 570
+  - `max_batch_interval` is removed; new optional settings `decode_workers` and `model.cpu_threads`
+- SAE Overview dashboard: object-detector panel shows end-to-end frame latency; new panel with per-step durations
+- `wait-for-valkey` init containers use the same image as Valkey and a 2s connect timeout (fixes multi-minute hangs on startup)
+
 ## 14.1.0
 - Update `redis-writer` to 2.2.0 (update `vision-lib` to 1.4.0; add config option `target_redis.b64_encode` (default `true`); if set to `false`, raw protobuf bytes are written to field `proto_data` instead of base64 into `proto_data_b64`)
 

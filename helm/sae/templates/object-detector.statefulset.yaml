@@ -2,8 +2,26 @@
 {{- if .enabled }}
 {{- $imageRepo := required "image repository for object-detector is required" .image.repository }}
 {{- $imageTag := required "image tag for object-detector is required" .image.tag }}
-{{- $isUsingNvidia := hasPrefix "cuda" .settingsYaml.model.device }}
-{{- $isUsingIntel := hasPrefix "intel" .settingsYaml.model.device }}
+{{- $device := toString .settingsYaml.model.device }}
+{{- $isUsingNvidia := hasPrefix "cuda" $device }}
+{{- $isUsingIntel := hasPrefix "intel" $device }}
+{{- /* Image variant (cuda | openvino | cpu): explicitly set via .image.variant or derived from the model device */}}
+{{- $variant := .image.variant | default (ternary "cuda" (ternary "openvino" "cpu" $isUsingIntel) $isUsingNvidia) }}
+{{- if not (has $variant (list "cuda" "openvino" "cpu")) }}
+{{- fail (printf "objectDetector.image.variant must be one of cuda, openvino, cpu (or empty to derive it from the model device), got %q" $variant) }}
+{{- end }}
+{{- if regexMatch "-(cuda|openvino|cpu)$" (toString $imageTag) }}
+{{- fail (printf "objectDetector.image.tag %q already contains a variant suffix; set the tag to the plain version (e.g. 5.0.0) and use objectDetector.image.variant (or leave it empty to derive it from the model device)" (toString $imageTag)) }}
+{{- end }}
+{{- if and $isUsingNvidia (ne $variant "cuda") }}
+{{- fail (printf "objectDetector: model.device %q needs image variant cuda, but objectDetector.image.variant is %q" $device $variant) }}
+{{- end }}
+{{- if and (eq $device "intel:gpu") (ne $variant "openvino") }}
+{{- fail (printf "objectDetector: model.device %q needs image variant openvino, but objectDetector.image.variant is %q" $device $variant) }}
+{{- end }}
+{{- if and $isUsingIntel (eq $variant "cuda") }}
+{{- fail (printf "objectDetector: model.device %q is not supported by image variant cuda; use openvino or cpu" $device) }}
+{{- end }}
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -32,9 +50,7 @@ spec:
       runtimeClassName: nvidia
       {{- end }}
       initContainers:
-        - name: wait-for-valkey
-          image: valkey/valkey:7.2.6-alpine
-          command: ["sh", "-c", "while ! redis-cli -h {{ include "sae.valkeyServiceName" $ }} ping ; do echo \"$(date -Iseconds) - still waiting for valkey\"; sleep 1; done"]
+        {{- include "sae.waitForValkeyInitContainer" $ | nindent 8 }}
         {{- if .customWeights.enabled }}
         - name: install-model-weights
           image: starwitorg/sae-object-detector-weights:{{ .customWeights.imageTag }}
@@ -46,7 +62,7 @@ spec:
         - name: object-detector
           securityContext:
             {{- toYaml $.Values.securityContext | nindent 12 }}
-          image: "{{ $imageRepo }}:{{ $imageTag }}"
+          image: "{{ $imageRepo }}:{{ $imageTag }}-{{ $variant }}"
           imagePullPolicy: IfNotPresent
           {{- if $isUsingNvidia }}
           resources:
