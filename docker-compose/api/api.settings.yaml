@@ -4,7 +4,7 @@ source_valkey:
   host: valkey
   port: 6379
 backend_valkey:
-  host: backend-valkey
+  host: valkey
   port: 6379
 event_reporting:
   output_stream_prefix: saeapi-event
