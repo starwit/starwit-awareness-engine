@@ -19,6 +19,10 @@ If you do not get a consistent framerate or your machine gets slow, try lowering
 ### Database output
 If you want to have database output, i.e. store the tracker output in a Postgres DB (which is what prod deployments do), you can replace step 3 from above to `docker compose -f docker-compose-with-db.yaml up`. You'll find a pgadmin web UI to browse the database at http://localhost:5050.
 
+### sae-api
+`docker compose up` also starts `sae-api`. It reads video source frames from Valkey and publishes events (`saeapi-event*`) and frames (`saeapi-frame*`) back into the same Valkey (see `./api/api.settings.yaml`; in prod, `backend_valkey` points to a separate backend Valkey).
+With `docker compose -f docker-compose-with-backend-valkey.yml up`, two `redis-writer` instances additionally forward `geomapper:stream1` (`redis-writer`) and the sae-api output streams (`redis-writer-api`, keeps frame data) to a separate `backend-valkey` (host port 16379).
+
 ## How-To Dev
 All relevant components (Valkey and Postgres) have healthchecks in place, s.t. `docker compose up` should "just work".\
 In order to have more control you might want to start all components separately (e.g. in tmux panes).
