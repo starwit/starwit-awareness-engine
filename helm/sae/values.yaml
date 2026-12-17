@@ -11,27 +11,16 @@ positionSource:
     repository: starwitorg/sae-position-source
     tag: 3.0.1
   enabled: false
-  settingsYaml:
-    log_level: INFO
-    position_source:                          # static source outputs the same coordinates twice a second
-      type: static
-      lat: 52
-      lon: 10
-    # position_source:                        # command source tries to read NMEA sentences from stdout of given command (this is recommended)
-    #   type: command
-    #   command: ["gpspipe", "-r"]            # this is passed to Popen; if you want to use a bash pipeline do ["bash", "-c", "command | command2"]
-    # gps_filter:                             # enable and configure alpha-beta-filter for GPS data smoothing
-    #   enabled: true
-    #   alpha: 0.7
-    #   beta: 0.04
-  gpsdSidecar:
-    enabled: false                            # only enable if non-static config above
-    image:
-      repository: starwitorg/sae-gpsd
-      tag: 2025-09-10
-    hostGpsDevice: /path/to/gpsdevice         # the path to a character device gpsd can use (e.g. /dev/ttyACM0) (is passed to hostPath volume mount)
-    entrypointSh: |
-      sleep 3600
+  instances:
+    - name: self
+      settingsYaml:
+        log_level: INFO
+        redis:
+          stream_id: self
+        position_source:
+          type: static
+          lat: 52
+          lon: 10
 
 videoSource:
   image:
@@ -158,7 +147,7 @@ frameAnonymizer:
 geoMapper:
   image:
     repository: starwitorg/sae-geo-mapper
-    tag: 1.1.0
+    tag: 1.2.0
   enabled: false
   settingsYaml:
     log_level: INFO

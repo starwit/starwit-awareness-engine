@@ -46,6 +46,14 @@ EOF
 
 # Changelog
 **Breaking changes (esp. with regard to config format) should only happen on major version bumps (i.e. you should be fine with just upgrading in all other cases)**
+## Unreleased
+- Update `geo-mapper` to 1.2.0 (adds camera mode `passthrough`; smaller image; no config changes needed)
+- **Breaking:** `position-source` supports multiple instances now
+  - `positionSource` values section follows the `instances` pattern (a list of instances; each entry with a unique `name` and its own `settingsYaml`)
+  - Migration: move the former `settingsYaml` into a new instance. Each instance must write to its own stream (`settingsYaml.redis.stream_id`, default `self`, i.e. `positionsource:self`); point video-source `camera_position_source.stream_id` to the matching stream
+  - Resource names change (e.g. `position-source-config` -> `position-source-<name>-config`)
+- **Breaking:** Remove the experimental gpsd sidecar from `position-source` (`positionSource.gpsdSidecar` is gone)
+
 ## 15.0.1
 - Update `object-detector` to 5.0.1 (fixes crash under load with static OpenVINO models)
 

@@ -2,27 +2,23 @@ intelGpuDriver: i915                        # Only relevant for stages running o
 
 positionSource:
   enabled: false
-  settingsYaml:                               # Everything below this is passed as content of the settings.yaml (notice snake_case vs camelCase)
-    log_level: INFO
-    position_source:                          # static source outputs the same coordinates twice a second
-      type: static
-      lat: 52
-      lon: 10
-    # position_source:                        # command source tries to read NMEA sentences from stdout of given command (this is recommended)
-    #   type: command
-    #   command: ["gpspipe", "-r"]            # this is passed to Popen; if you want to use a bash pipeline do ["bash", "-c", "command | command2"]
-    # gps_filter:                             # enable and configure alpha-beta-filter for GPS data smoothing
-    #   enabled: true
-    #   alpha: 0.7
-    #   beta: 0.04
-  gpsdSidecar:
-    enabled: false                            # only enable if non-static config above
-    image:
-      repository: starwitorg/sae-gpsd
-      tag: 2025-09-10
-    hostGpsDevice: /path/to/gpsdevice         # the path to a character device gpsd can use (e.g. /dev/ttyACM0) (is passed to hostPath volume mount)
-    entrypointSh: |
-      sleep 3600
+  instances:                                  # One instance per position source (e.g. one per GPS receiver / camera location)
+    - name: self                              # A unique name to identify the instance (only used for resource naming)
+      settingsYaml:                           # Everything below this is passed as content of the settings.yaml (notice snake_case vs camelCase)
+        log_level: INFO
+        redis:
+          stream_id: self                     # Output is written to 'positionsource:{stream_id}'; must be unique per instance (reference it in video-source `camera_position_source.stream_id`)
+        position_source:                      # static source outputs the same coordinates twice a second
+          type: static
+          lat: 52
+          lon: 10
+        # position_source:                    # command source tries to read NMEA sentences from stdout of given command (this is recommended)
+        #   type: command
+        #   command: ["gpspipe", "-r"]        # this is passed to Popen; if you want to use a bash pipeline do ["bash", "-c", "command | command2"]
+        # gps_filter:                         # enable and configure alpha-beta-filter for GPS data smoothing
+        #   enabled: true
+        #   alpha: 0.7
+        #   beta: 0.04
 
 videoSource:
   enabled: true                             # If the video-source should be deployed (e.g. set to false in AXIS-only deployments, see axisAdapter below)
@@ -38,7 +34,7 @@ videoSource:
         jpeg_quality: 80                    # JPEG quality 0 - 100 (100 is lossless and big); Reasonable starting points (for image height): 2160 = 80, 1080 = 90, <720 = 95
         log_level: INFO                     # Options: ERROR, WARNING, INFO, DEBUG
         #camera_position_source:            # If not configured, frames will have no cameraLocation set (i.e. feature disabled)
-        #  stream_id: "positionsource:self" # where to read position data (the default should be fine in single camera deployments, see position-source above)
+        #  stream_id: "positionsource:self" # where to read position data (`positionsource:{stream_id}` of the matching position-source instance, see above)
         #  max_position_skew: 1000          # max absolute offset in ms between frame time and position update time
         #  drop_frames_if_no_position: False # if true, frames will be discarded if there is no position or position is stale (according to skew)
 
@@ -166,7 +162,7 @@ geoMapper:
     #  input_stream_prefix: axisadapter     # Set this if the input comes from the axis-adapter (default is `objecttracker`)
     cameras:                                # Parameters have to be specified for each camera (it makes no sense to run this without correct-ish parameters)
       - stream_id: stream1                  # This must match one of the existing camera streams
-        mode: map                           # Either `map` (actual geomapping using all spatial parameters) or `copy` (i.e. map to a point, see below)
+        mode: map                           # Either `map` (actual geomapping using all spatial parameters), `copy` (i.e. map to a point, see below) or `passthrough` (forward messages unaltered; camera location not required)
         view_x_deg: 90                      # The horizontal angle of view 
         image_width_px: 1920
         image_height_px: 1080

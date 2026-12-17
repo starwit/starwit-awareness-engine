@@ -1,23 +1,14 @@
 {{- with .Values.positionSource }}
 {{- if .enabled }}
-{{- with .settingsYaml }}
+{{- range .instances }}
+{{- $instanceName := printf "position-source-%s" (lower .name) }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: position-source-config
+  name: {{ $instanceName }}-config
 data:
   settings.yaml: |
-    {{- toYaml . | nindent 4 }}
----
-{{- end }}
-{{- with .gpsdSidecar }}
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: position-source-gpsd-config
-data:
-  entrypoint.sh: |-
-    {{- .entrypointSh | nindent 4 }}
+    {{- toYaml .settingsYaml | nindent 4 }}
 ---
 {{- end }}
 {{- end }}

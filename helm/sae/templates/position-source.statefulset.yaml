@@ -2,9 +2,8 @@
 {{- if .enabled }}
 {{- $imageRepo := required "image repository for position-source is required" .image.repository }}
 {{- $imageTag := required "image tag for position-source is required" .image.tag }}
-{{- $rootConfig := . }}
-{{- with .settingsYaml -}}
-{{- $instanceName := printf "position-source" }}
+{{- range .instances -}}
+{{- $instanceName := printf "position-source-%s" (lower .name) }}
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -30,23 +29,6 @@ spec:
       initContainers:
         {{- include "sae.waitForValkeyInitContainer" $ | nindent 8 }}
       containers:
-        {{- with $rootConfig.gpsdSidecar }}
-        {{- if .enabled }}
-        - name: gpsd
-          securityContext:
-            privileged: true
-          image: "{{ .image.repository }}:{{ .image.tag }}"
-          imagePullPolicy: IfNotPresent
-          resources:
-            {{- toYaml $.Values.resources | nindent 12 }}
-          volumeMounts:
-            - name: gps-device
-              mountPath: /dev/gps
-            - name: gpsd-config
-              mountPath: /entrypoint.sh
-              subPath: entrypoint.sh
-        {{- end }}
-        {{- end }}
         - name: {{ $instanceName }}
           securityContext:
             {{- toYaml $.Values.securityContext | nindent 12 }}
@@ -74,17 +56,6 @@ spec:
         - name: config
           configMap:
             name: {{ $instanceName }}-config
-        {{- with $rootConfig.gpsdSidecar }}
-        {{- if .enabled }}
-        - name: gps-device
-          hostPath:
-            path: {{ .hostGpsDevice }}
-            type: CharDevice
-        - name: gpsd-config
-          configMap:
-            name: {{ $instanceName }}-gpsd-config
-        {{- end }}
-        {{- end }}
       {{- with $.Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
