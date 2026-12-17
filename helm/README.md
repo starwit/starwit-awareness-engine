@@ -46,7 +46,7 @@ EOF
 
 # Changelog
 **Breaking changes (esp. with regard to config format) should only happen on major version bumps (i.e. you should be fine with just upgrading in all other cases)**
-## Unreleased
+## 16.0.0
 - Update `geo-mapper` to 1.2.0 (adds camera mode `passthrough`; smaller image; no config changes needed)
 - **Breaking:** `position-source` supports multiple instances now
   - `positionSource` values section follows the `instances` pattern (a list of instances; each entry with a unique `name` and its own `settingsYaml`)
