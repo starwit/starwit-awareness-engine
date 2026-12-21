@@ -4,11 +4,13 @@ import os
 import re
 import socket
 import subprocess
+import threading
+import time
 from pathlib import Path
 from typing import Iterable, Optional
 
 from .proc import CommandError, run
-from .progress import step
+from .progress import TransferProgress, format_bytes, step
 
 logger = logging.getLogger(__name__)
 
@@ -181,8 +183,8 @@ class K3dCluster:
             return
         size = sum(int(run(['docker', 'image', 'inspect', '-f', '{{.Size}}', image], quiet=True).strip() or 0)
                    for image in missing)
-        with step(f'import {len(missing)} image(s) ({size / 1e9:.1f} GB) into {self.node_container}'):
-            self._import_into_node(missing)
+        with step(f'import {len(missing)} image(s) (~{format_bytes(size)}) into {self.node_container}'):
+            self._import_into_node(missing, size)
 
     def _node_image_ids(self) -> dict:
         """Image id (config digest) by normalized reference, for all images in the node's containerd."""
@@ -194,20 +196,60 @@ class K3dCluster:
             return {}
         return {tag: image.get('id') for image in images for tag in image.get('repoTags') or []}
 
-    def _import_into_node(self, images: list) -> None:
-        # Stream into the node's containerd ourselves: `k3d image import` needs the docker socket at
-        # /var/run/docker.sock, which rootless docker doesn't have
-        save = subprocess.Popen(['docker', 'save', *images], stdout=subprocess.PIPE)
+    def _import_into_node(self, images: list, expected_size: int, timeout: float = 1800) -> None:
+        """Pipes `docker save` into the node's containerd and logs the progress.
+
+        We stream it ourselves: `k3d image import` needs the docker socket at /var/run/docker.sock, which rootless
+        docker doesn't have. The data goes through Python so we can count it; `expected_size` (the images'
+        uncompressed size) is close to what `docker save` writes.
+        """
+        deadline = time.monotonic() + timeout
+        save = subprocess.Popen(['docker', 'save', *images], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        ctr = subprocess.Popen(
+            ['docker', 'exec', '-i', self.node_container, 'ctr', '-n', 'k8s.io', 'images', 'import',
+             '--all-platforms', '-'],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        ctr_output = []
+        # ctr's output is a progress table for terminals, flushed only at the end: keep it for error messages only
+        reader = threading.Thread(target=lambda: ctr_output.append(ctr.stdout.read()), daemon=True)
+        reader.start()
         try:
-            imported = subprocess.run(
-                ['docker', 'exec', '-i', self.node_container, 'ctr', '-n', 'k8s.io', 'images', 'import',
-                 '--all-platforms', '-'],
-                stdin=save.stdout, capture_output=True, text=True, timeout=1800)
+            with TransferProgress('import', expected_size) as progress:
+                self._pump(save, ctr, progress, deadline, timeout)
+                ctr.wait(timeout=max(1.0, deadline - time.monotonic()))
+            save_rc = save.wait(timeout=30)
+        except BaseException:
+            for proc in (save, ctr):
+                proc.kill()
+                proc.wait()
+            raise
         finally:
             save.stdout.close()
-            save_rc = save.wait()
-        if save_rc != 0 or imported.returncode != 0:
-            raise RuntimeError(f'image import failed (docker save exit {save_rc}):\n{imported.stdout}{imported.stderr}')
+        reader.join(timeout=5)
+        save_err = save.stderr.read().decode(errors='replace').strip()
+        save.stderr.close()
+        if save_rc != 0 or ctr.returncode != 0:
+            ctr_err = b''.join(ctr_output).decode(errors='replace').strip()[-4000:]
+            raise RuntimeError(f'image import failed (docker save exit {save_rc}, ctr exit {ctr.returncode}):\n'
+                               + '\n'.join(filter(None, [save_err, ctr_err])))
+
+    @staticmethod
+    def _pump(save: subprocess.Popen, ctr: subprocess.Popen, progress: TransferProgress, deadline: float,
+              timeout: float) -> None:
+        """Copies `docker save` output into ctr's stdin, counting the bytes."""
+        while chunk := save.stdout.read1(1 << 20):
+            if time.monotonic() > deadline:
+                raise TimeoutError(f'image import took longer than {timeout:.0f}s')
+            try:
+                ctr.stdin.write(chunk)
+            except BrokenPipeError:
+                break  # ctr exited early; its exit code and output tell why
+            progress.add(len(chunk))
+        try:
+            ctr.stdin.close()
+        except BrokenPipeError:
+            pass
+        progress.sent('containerd is unpacking the images')
 
     def delete(self) -> None:
         if self._container_id is not None:

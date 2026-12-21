@@ -25,6 +25,72 @@ def format_duration(seconds: float) -> str:
     return f'{minutes}m{secs:02d}s'
 
 
+def format_bytes(n: float) -> str:
+    return f'{n / 1e9:.2f} GB' if n >= 1e9 else f'{n / 1e6:.0f} MB'
+
+
+class TransferProgress:
+    """Logs how far a byte stream got, every `interval` seconds, from a background thread, so it also reports
+    while no data flows (before the first byte, and while the receiver works after the last one).
+
+    `total` is an estimate: the percentage is capped below 100 % and shown with `~`. Use as a context manager;
+    call `add()` for each chunk and `sent(note)` once all data is handed over.
+    """
+
+    def __init__(self, label: str, total: int, interval: float = 10.0):
+        self.label = label
+        self.total = total
+        self.interval = interval
+        self.done = 0
+        self._start = time.monotonic()
+        self._first_byte: Optional[float] = None
+        self._sent: Optional[Tuple[float, str]] = None
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, name=f'progress-{label}', daemon=True)
+
+    def __enter__(self) -> 'TransferProgress':
+        self._start = time.monotonic()
+        self._thread.start()
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self._stop.set()
+        self._thread.join(timeout=5)
+
+    def add(self, n: int) -> None:
+        if self._first_byte is None:
+            self._first_byte = time.monotonic()
+        self.done += n
+
+    def sent(self, note: str) -> None:
+        """All data is handed over; from now on report `note` (e.g. what the receiver is still doing)."""
+        self._sent = (time.monotonic(), note)
+        logger.info('%s: sent %s, %s', self.label, format_bytes(self.done), note)
+
+    def _run(self) -> None:
+        while not self._stop.wait(self.interval):
+            logger.info('%s: %s', self.label, self._status(time.monotonic()))
+
+    def _status(self, now: float) -> str:
+        if self._sent is not None:
+            since, note = self._sent
+            return f'{note} ({format_duration(now - since)})'
+        if self._first_byte is None:
+            return f'waiting for data ({format_duration(now - self._start)})'
+        line = format_bytes(self.done)
+        elapsed = now - self._first_byte
+        rate = self.done / elapsed if elapsed > 0 else 0
+        if self.total > 0:
+            line += f' / ~{format_bytes(self.total)} ({min(99, int(100 * self.done / self.total))}%'
+            remaining = self.total - self.done
+            if elapsed >= 3 and rate > 0:
+                line += f', {format_bytes(rate)}/s'
+                if remaining > 0:
+                    line += f', ~{format_duration(remaining / rate)} left'
+            return line + ')'
+        return line + (f' ({format_bytes(rate)}/s)' if elapsed >= 3 and rate > 0 else '')
+
+
 @contextmanager
 def step(name: str) -> Iterator[None]:
     """Logs the start of a step, and its duration when it ends (or fails)."""
