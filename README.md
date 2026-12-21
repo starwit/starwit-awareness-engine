@@ -36,6 +36,7 @@ The components of the vision pipeline can be found in the following repositories
 - [`/helm/sae`](helm/sae) - The SAE Helm chart
 - [`/docker-compose`](docker-compose/README.md) - A docker compose version of the pipeline (usually up-to-date with the Helm version)
 - [`/tools`](tools/) - Contains various helper scripts, Jupyter notebooks for detail analysis, etc.
+- [`/tests`](tests/README.md) - End-to-end tests of the Helm chart (scenarios run in a throwaway k3d cluster)
 - [`/nvidia`](nvidia/notes.md) - Some rough documentation about setting up K3s with Nvidia properly.
 - [`/dashboards`](dashboards/) - A place to save created dashboards for viewing the pipeline metrics (not part of the compose setup yet)
 

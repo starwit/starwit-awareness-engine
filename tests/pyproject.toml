@@ -1,0 +1,27 @@
+[project]
+name = "sae-e2e-tests"
+version = "0.1.0"
+description = "End-to-end tests for the SAE helm chart (k3d + pytest)"
+license = { text = "AGPL-3.0-only" }
+readme = "README.md"
+requires-python = ">=3.11,<4.0"
+dependencies = []
+
+[tool.poetry]
+package-mode = false
+
+[tool.poetry.dependencies]
+pytest = "^9.0.0"
+valkey = "^6.1.0"
+visionapi = { git = "https://github.com/starwit/vision-api.git", subdirectory = "python/visionapi", tag = "3.8.0" }
+
+[tool.pytest.ini_options]
+testpaths = ["e2e"]
+pythonpath = ["."]
+log_cli = true
+log_cli_level = "INFO"
+log_cli_format = "%(asctime)s %(levelname)-7s %(name)s: %(message)s"
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"

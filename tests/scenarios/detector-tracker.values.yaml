@@ -1,0 +1,33 @@
+# Scenario: video-source -> object-detector (CPU) -> object-tracker
+
+videoSource:
+  enabled: true
+  instances:
+    - name: stream1
+      settingsYaml:
+        id: stream1
+        uri: rtsp://streaming-server:8554/video-stream
+        max_fps: 5
+        scale_width: 960
+        jpeg_quality: 90
+        log_level: INFO
+
+objectDetector:
+  enabled: true
+  settingsYaml:
+    log_level: INFO
+    model:
+      weights_path: yolov8n.pt
+      device: cpu
+      nms_agnostic: false
+      inference_size: [ 384, 640 ]
+      classes: null
+    drop_edge_detections: false
+    redis:
+      stream_ids:
+        - stream1
+
+objectTracker:
+  enabled: true
+  streamIds:
+    - stream1

@@ -1,0 +1,43 @@
+"""Reusable assertions for scenarios."""
+import time
+from collections import Counter
+from typing import Iterable, List
+
+from .model import Deployment
+from .streams import Collected
+
+
+def assert_pods_healthy(deployment: Deployment, settle_seconds: float = 30) -> None:
+    """All pods Ready and no container restarted, right away and again after settle_seconds."""
+    _check_pods(deployment)
+    time.sleep(settle_seconds)
+    _check_pods(deployment)
+
+
+def _check_pods(deployment: Deployment) -> None:
+    pods = deployment.kube.pods(deployment.namespace)
+    assert pods, f'no pods in namespace {deployment.namespace}'
+    problems: List[str] = []
+    for pod in pods:
+        name = pod['metadata']['name']
+        phase = pod['status'].get('phase')
+        if phase == 'Succeeded':
+            continue
+        if phase != 'Running':
+            problems.append(f'{name}: phase {phase}')
+        for status in pod['status'].get('containerStatuses', []):
+            if not status.get('ready'):
+                problems.append(f'{name}/{status["name"]}: not ready ({status.get("state")})')
+            if status.get('restartCount', 0) > 0:
+                problems.append(f'{name}/{status["name"]}: restarted {status["restartCount"]} time(s)')
+    assert not problems, 'unhealthy pods:\n  ' + '\n  '.join(problems)
+
+
+def assert_streams_flow(collected: Collected, streams: Iterable[str], min_messages: int) -> None:
+    counts = {s: len(collected.get(s, [])) for s in streams}
+    missing = {s: c for s, c in counts.items() if c < min_messages}
+    assert not missing, f'expected >= {min_messages} new messages per stream, got {counts}'
+
+
+def object_id_counts(collected: Collected, stream: str) -> Counter:
+    return Counter(d.object_id for msg in collected.get(stream, []) for d in msg.detections)

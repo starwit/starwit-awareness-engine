@@ -1,0 +1,6 @@
+.venv
+.bin
+.cache
+e2e-artifacts
+__pycache__
+.pytest_cache
