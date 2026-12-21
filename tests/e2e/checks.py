@@ -1,5 +1,4 @@
 """Reusable assertions for scenarios."""
-import time
 from collections import Counter
 from typing import Iterable, List
 
@@ -7,10 +6,9 @@ from .model import Deployment
 from .streams import Collected
 
 
-def assert_pods_healthy(deployment: Deployment, settle_seconds: float = 30) -> None:
-    """All pods Ready and no container restarted, right away and again after settle_seconds."""
-    _check_pods(deployment)
-    time.sleep(settle_seconds)
+def assert_pods_healthy(deployment: Deployment) -> None:
+    """All pods Ready and no container restarted (restart counts add up since install, so a check at the
+    end of a scenario module also catches a pod that crashed and recovered during the module's tests)."""
     _check_pods(deployment)
 
 

@@ -69,6 +69,7 @@ Only `helm dependency build` writes to `helm/sae/charts/` (gitignored).
 1. Add `scenarios/<name>.values.yaml` and enable the components you need (all are off in `base.values.yaml`).
    Use `rtsp://streaming-server:8554/video-stream` as the video source URI
 2. Add `e2e/test_<name_with_underscores>.py` with `SCENARIO = '<name>'` and tests using the `deployment` and `streams`
-   fixtures plus the helpers in `e2e/checks.py` (see `e2e/test_detector_tracker.py`)
+   fixtures plus the helpers in `e2e/checks.py` (see `e2e/test_detector_tracker.py`). Start with `assert_pods_healthy`
+   and call it again in the module's last test, which catches pods that restarted while the other tests ran
 
 Each scenario gets its own namespace `e2e-<name>` and release `sae-<name>`.

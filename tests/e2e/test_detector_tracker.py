@@ -46,3 +46,8 @@ def test_tracker_content(streams):
     longest = counts.most_common(1)[0][1] if counts else 0
     assert longest >= MIN_TRACK_LENGTH, \
         f'no object was tracked across >= {MIN_TRACK_LENGTH} messages (longest track: {longest})'
+
+
+def test_no_restarts(deployment):
+    """Last test of the module: no pod restarted while the tests above ran."""
+    assert_pods_healthy(deployment)
