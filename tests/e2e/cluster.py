@@ -44,6 +44,23 @@ def _docker_is_rootless() -> bool:
     return 'rootless' in run(['docker', 'info', '-f', '{{.SecurityOptions}}'], check=False, quiet=True)
 
 
+def _normalize_image_ref(image: str) -> str:
+    """The reference as containerd stores it, e.g. valkey/valkey:9 -> docker.io/valkey/valkey:9."""
+    name, sep, digest = image.partition('@')
+    first, _, rest = name.partition('/')
+    if not rest or ('.' not in first and ':' not in first and first != 'localhost'):
+        name = f'docker.io/{name if rest else "library/" + name}'
+    if not sep and ':' not in name.rsplit('/', 1)[-1]:
+        name += ':latest'
+    return name + sep + digest
+
+
+def _docker_image_id(image: str) -> str:
+    # The config digest, like crictl's image id. With docker's containerd image store it is the manifest digest
+    # instead: then nothing matches and every image is imported again (as without the check)
+    return run(['docker', 'image', 'inspect', '-f', '{{.Id}}', image], quiet=True).strip()
+
+
 class K3dCluster:
     """A k3d (k3s in docker) cluster, created on demand and reused if it already exists."""
 
@@ -156,10 +173,26 @@ class K3dCluster:
             if run(['docker', 'image', 'inspect', image], check=False, quiet=True).strip() in ('', '[]'):
                 with step(f'pull {image}'):
                     run(['docker', 'pull', image], timeout=1800, stream=True)
+        present = self._node_image_ids()
+        missing = [image for image in images if present.get(_normalize_image_ref(image)) != _docker_image_id(image)]
+        if len(missing) < len(images):
+            logger.info('%d image(s) already in %s', len(images) - len(missing), self.node_container)
+        if not missing:
+            return
         size = sum(int(run(['docker', 'image', 'inspect', '-f', '{{.Size}}', image], quiet=True).strip() or 0)
-                   for image in images)
-        with step(f'import {len(images)} image(s) ({size / 1e9:.1f} GB) into {self.node_container}'):
-            self._import_into_node(images)
+                   for image in missing)
+        with step(f'import {len(missing)} image(s) ({size / 1e9:.1f} GB) into {self.node_container}'):
+            self._import_into_node(missing)
+
+    def _node_image_ids(self) -> dict:
+        """Image id (config digest) by normalized reference, for all images in the node's containerd."""
+        listing = run(['docker', 'exec', self.node_container, 'crictl', 'images', '-o', 'json'],
+                      check=False, quiet=True)
+        try:
+            images = json.loads(listing or '{}').get('images') or []
+        except json.JSONDecodeError:
+            return {}
+        return {tag: image.get('id') for image in images for tag in image.get('repoTags') or []}
 
     def _import_into_node(self, images: list) -> None:
         # Stream into the node's containerd ourselves: `k3d image import` needs the docker socket at

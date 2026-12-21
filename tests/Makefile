@@ -8,7 +8,7 @@ SHELL := bash
 CLUSTER       ?= sae-e2e## k3d cluster name
 SCENARIO      ?=## Scenario to run / inspect (e.g. detector-tracker); empty = all scenarios
 KEEP          ?= 0## 1 = keep cluster and deployments after `make test`
-IMPORT_IMAGES ?= 0## 1 = pull images with your docker (and its login) and import them into k3d
+IMPORT_IMAGES ?= 1## 1 = pull images with your docker (and its login) and import them into k3d; 0 = k3s pulls them itself
 ARGS          ?=## Extra pytest arguments, e.g. ARGS="-x -k content"
 PORT          ?= 6379## Local port for `make port-forward`
 

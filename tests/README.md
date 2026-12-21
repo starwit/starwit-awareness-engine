@@ -27,7 +27,7 @@ Run from `tests/` (or use `make -C tests <target>` from the repo root). `make` a
 make test                                # all scenarios; the cluster is deleted afterwards
 make test SCENARIO=detector-tracker      # a single scenario
 make test ARGS="-x -k content"           # extra pytest arguments
-make test IMPORT_IMAGES=1                # pull images with your docker (and its login), then import them into k3d
+make test IMPORT_IMAGES=0                # let k3s pull the images itself instead of importing them (see below)
 make dev                                 # like test, but keeps cluster + deployments; reruns reuse the cluster
 make shell                               # subshell with KUBECONFIG set for the cluster, e.g. `kubectl get pods -A`
 make port-forward SCENARIO=detector-tracker PORT=6380   # scenario's valkey on localhost:6380 (e.g. for sae-introspection)
@@ -39,6 +39,11 @@ Use `CLUSTER=<name>` to work with a cluster other than `sae-e2e` (CI uses one pe
 
 The first run takes a while: the k3s image, the chart dependencies and all images must be downloaded
 (the CPU object-detector image is the biggest). With `make dev`, later runs only reinstall the chart.
+
+By default the images are pulled by your docker (with its login, so no anonymous Docker Hub rate limits) and then
+imported into the cluster. They stay in your docker, so a new cluster doesn't download them again; only images that are
+missing there are pulled. To get a newer image under an existing tag, `docker pull` it yourself. With `IMPORT_IMAGES=0`,
+k3s pulls the images itself, anonymously, into the cluster only.
 
 Your machine is left alone: the tests use their own kubeconfig (`tests/.kube/<cluster>.yaml`, never `~/.kube/config`),
 keep kubectl and Helm config/caches in `tests/.cache`, use a dedicated k3d cluster and random local ports.
