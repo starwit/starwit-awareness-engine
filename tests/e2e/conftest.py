@@ -17,6 +17,7 @@ from .cluster import K3dCluster
 from .helm import Helm
 from .kube import Kube
 from .model import Cluster, Deployment
+from .progress import PodWatcher, step
 from .paths import (ARTIFACTS_DIR, CACHE_DIR, CHART_DIR, DEFAULT_CLUSTER_NAME, K3S_IMAGE,
                     MEDIAMTX_MANIFEST, NODE_VIDEO_DIR, SCENARIOS_DIR, TEST_VIDEO, kubeconfig_path,
                     remove_cluster_files)
@@ -58,7 +59,8 @@ def cluster(request: pytest.FixtureRequest) -> Iterator[Cluster]:
     k3d.up()
     try:
         kubeconfig = k3d.write_kubeconfig(kubeconfig_path(k3d.name))
-        k3d.copy_into_node(TEST_VIDEO, NODE_VIDEO_DIR)
+        with step('copy test video into the node'):
+            k3d.copy_into_node(TEST_VIDEO, NODE_VIDEO_DIR)
 
         helm = Helm(kubeconfig, CACHE_DIR / 'helm')
         helm.build_dependencies(CHART_DIR)
@@ -91,24 +93,29 @@ def deployment(request: pytest.FixtureRequest, cluster: Cluster) -> Iterator[Dep
     artifacts = ARTIFACTS_DIR / scenario
     shutil.rmtree(artifacts, ignore_errors=True)
 
-    # Leftovers of a previous run against a kept cluster
-    if helm.release_exists(release, namespace):
-        helm.uninstall(release, namespace)
-    kube.delete_namespace(namespace)
+    with step(f'scenario {scenario} ready'):
+        # Leftovers of a previous run against a kept cluster
+        with step(f'remove leftovers in namespace {namespace}'):
+            if helm.release_exists(release, namespace):
+                helm.uninstall(release, namespace)
+            kube.delete_namespace(namespace)
 
-    if cluster.import_images:
-        images = helm.images(release, CHART_DIR, values_files) + ['bluenviron/mediamtx:1.18.0-ffmpeg']
-        cluster.k3d.import_images(images)
+        if cluster.import_images:
+            images = helm.images(release, CHART_DIR, values_files) + ['bluenviron/mediamtx:1.18.0-ffmpeg']
+            cluster.k3d.import_images(images)
 
-    deployment = Deployment(scenario, namespace, release, kube)
-    try:
-        kube.create_namespace(namespace)
-        kube.apply(namespace, MEDIAMTX_MANIFEST)
-        kube.rollout_status(namespace, 'deployment/streaming-server')
-        helm.install(release, CHART_DIR, namespace, values_files)
-    except Exception:
-        kube.dump_diagnostics(namespace, artifacts)
-        raise
+        deployment = Deployment(scenario, namespace, release, kube)
+        try:
+            kube.create_namespace(namespace)
+            with PodWatcher(kube, namespace):
+                with step('deploy streaming server'):
+                    kube.apply(namespace, MEDIAMTX_MANIFEST)
+                    kube.rollout_status(namespace, 'deployment/streaming-server')
+                with step(f'install helm release {release} (waits for all pods)'):
+                    helm.install(release, CHART_DIR, namespace, values_files)
+        except Exception:
+            kube.dump_diagnostics(namespace, artifacts)
+            raise
 
     yield deployment
 

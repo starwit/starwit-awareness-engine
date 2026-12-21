@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import List, Sequence
 
 from .proc import run
+from .progress import step
 
 logger = logging.getLogger(__name__)
 
@@ -30,13 +31,15 @@ class Helm:
             'HELM_REPOSITORY_CACHE': str(cache_dir / 'repository'),
         }
 
-    def helm(self, *args: str, check: bool = True, quiet: bool = False, timeout: float = 1200) -> str:
-        return run(['helm', *args], env=self.env, check=check, quiet=quiet, timeout=timeout)
+    def helm(self, *args: str, check: bool = True, quiet: bool = False, timeout: float = 1200,
+             stream: bool = False) -> str:
+        return run(['helm', *args], env=self.env, check=check, quiet=quiet, timeout=timeout, stream=stream)
 
     def build_dependencies(self, chart: Path) -> None:
-        for name, url in CHART_REPOS.items():
-            self.helm('repo', 'add', name, url, '--force-update')
-        self.helm('dependency', 'build', str(chart))
+        with step('build helm chart dependencies'):
+            for name, url in CHART_REPOS.items():
+                self.helm('repo', 'add', name, url, '--force-update')
+            self.helm('dependency', 'build', str(chart), stream=True)
 
     def release_exists(self, release: str, namespace: str) -> bool:
         return self.helm('status', release, '-n', namespace, check=False, quiet=True).strip() != ''
@@ -45,11 +48,11 @@ class Helm:
         self.helm('uninstall', release, '-n', namespace, '--wait', '--ignore-not-found')
 
     def install(self, release: str, chart: Path, namespace: str, values_files: Sequence[Path],
-                timeout: str = '10m') -> None:
+                timeout: str = '10m', stream: bool = False) -> None:
         args = ['install', release, str(chart), '-n', namespace, '--wait', f'--timeout={timeout}']
         for values_file in values_files:
             args += ['-f', str(values_file)]
-        self.helm(*args)
+        self.helm(*args, stream=stream)
 
     def images(self, release: str, chart: Path, values_files: Sequence[Path]) -> List[str]:
         """All container images the chart renders with the given values."""

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Iterable, Optional
 
 from .proc import CommandError, run
+from .progress import step
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +76,8 @@ class K3dCluster:
         else:
             logger.info('reusing existing k3d cluster %s', self.name)
             if status.get('serversRunning', 0) < status.get('serversCount', 1):
-                run(['k3d', 'cluster', 'start', self.name, '--wait'])
+                with step(f'start k3d cluster {self.name}'):
+                    run(['k3d', 'cluster', 'start', self.name, '--wait'], stream=True)
         if self._container_id is not None:
             self._join_network()
 
@@ -89,6 +91,10 @@ class K3dCluster:
                 '--k3s-arg', '--kubelet-arg=feature-gates=KubeletInUserNamespace=true@server:0',
                 '--k3s-arg', '--kube-proxy-arg=conntrack-max-per-core=0@server:0',
             ]
+        with step(f'create k3d cluster {self.name}'):
+            self._run_create(extra_args)
+
+    def _run_create(self, extra_args: list) -> None:
         run([
             'k3d', 'cluster', 'create', self.name,
             *extra_args,
@@ -102,7 +108,7 @@ class K3dCluster:
             '--kubeconfig-update-default=false',
             '--kubeconfig-switch-context=false',
             '--wait', '--timeout', '180s',
-        ])
+        ], stream=True)
 
     @staticmethod
     def _preflight() -> None:
@@ -148,10 +154,16 @@ class K3dCluster:
         images = sorted(set(images))
         for image in images:
             if run(['docker', 'image', 'inspect', image], check=False, quiet=True).strip() in ('', '[]'):
-                run(['docker', 'pull', '--quiet', image], timeout=1800)
+                with step(f'pull {image}'):
+                    run(['docker', 'pull', image], timeout=1800, stream=True)
+        size = sum(int(run(['docker', 'image', 'inspect', '-f', '{{.Size}}', image], quiet=True).strip() or 0)
+                   for image in images)
+        with step(f'import {len(images)} image(s) ({size / 1e9:.1f} GB) into {self.node_container}'):
+            self._import_into_node(images)
+
+    def _import_into_node(self, images: list) -> None:
         # Stream into the node's containerd ourselves: `k3d image import` needs the docker socket at
         # /var/run/docker.sock, which rootless docker doesn't have
-        logger.info('importing %d image(s) into %s', len(images), self.node_container)
         save = subprocess.Popen(['docker', 'save', *images], stdout=subprocess.PIPE)
         try:
             imported = subprocess.run(
