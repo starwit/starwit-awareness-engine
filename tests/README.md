@@ -6,7 +6,7 @@ These tests install the Helm chart (`helm/sae`) in different configurations ("sc
 - messages flow through the expected Valkey streams
 - the message contents make sense (e.g. the tracker outputs vehicle detections with stable object IDs)
 
-The same entrypoint runs locally and in CI ([`.github/workflows/e2e-tests.yaml`](../.github/workflows/e2e-tests.yaml), manual dispatch).
+Everything is driven by the [`Makefile`](Makefile), locally and in CI ([`.github/workflows/e2e-tests.yaml`](../.github/workflows/e2e-tests.yaml), manual dispatch).
 
 ## Requirements
 - Docker. With **rootless Docker**, systemd must delegate the `cpuset` cgroup controller, otherwise k3s won't start
@@ -20,39 +20,43 @@ The same entrypoint runs locally and in CI ([`.github/workflows/e2e-tests.yaml`]
 - `k3d`, `helm` and `kubectl` are used from `PATH` if present. Otherwise pinned versions are downloaded into `tests/.bin`
   (set `E2E_PINNED_TOOLS=1` to always use the pinned ones)
 
-## Running
+## Usage
+Run from `tests/` (or use `make -C tests <target>` from the repo root). `make` alone shows all targets and variables.
+
 ```bash
-tests/run-e2e.sh -v                          # all scenarios, cluster is deleted afterwards
-tests/run-e2e.sh -v -k detector_tracker      # a single scenario (or test)
-tests/run-e2e.sh -v --keep-cluster           # keep cluster + deployments for inspection; next run reuses the cluster
-tests/run-e2e.sh -v --import-images          # pull images with your docker (and its login), then import them into k3d
+make test                                # all scenarios; the cluster is deleted afterwards
+make test SCENARIO=detector-tracker      # a single scenario
+make test ARGS="-x -k content"           # extra pytest arguments
+make test IMPORT_IMAGES=1                # pull images with your docker (and its login), then import them into k3d
+make dev                                 # like test, but keeps cluster + deployments; reruns reuse the cluster
+make shell                               # subshell with KUBECONFIG set for the cluster, e.g. `kubectl get pods -A`
+make port-forward SCENARIO=detector-tracker PORT=6380   # scenario's valkey on localhost:6380 (e.g. for sae-introspection)
+make cluster-status                      # is the cluster up, which scenario pods run
+make cluster-up / make cluster-down      # manage the cluster without running tests
+make clean                               # delete cluster, venv, caches, kubeconfigs and artifacts (clean-all: also .bin)
 ```
-All arguments go to pytest. Options can also be set via env vars: `E2E_KEEP_CLUSTER=1`, `E2E_IMPORT_IMAGES=1`, `E2E_CLUSTER_NAME=...`
+Use `CLUSTER=<name>` to work with a cluster other than `sae-e2e` (CI uses one per run).
 
 The first run takes a while: the k3s image, the chart dependencies and all images must be downloaded
-(the CPU object-detector image is the biggest). Later runs with `--keep-cluster` only reinstall the chart.
+(the CPU object-detector image is the biggest). With `make dev`, later runs only reinstall the chart.
 
-Your machine is left alone: the tests use their own kubeconfig (never `~/.kube/config`), keep kubectl and Helm
-config/caches in `tests/.cache`, a dedicated k3d cluster (default name `sae-e2e`) and random local ports.
+Your machine is left alone: the tests use their own kubeconfig (`tests/.kube/<cluster>.yaml`, never `~/.kube/config`),
+keep kubectl and Helm config/caches in `tests/.cache`, use a dedicated k3d cluster and random local ports.
 Only `helm dependency build` writes to `helm/sae/charts/` (gitignored).
 
 ## Debugging
 - If a test fails, pod descriptions, events and all container logs of the scenario are written to `tests/e2e-artifacts/<scenario>/`
   (uploaded as a build artifact in CI)
-- With `--keep-cluster`:
-  ```bash
-  export KUBECONFIG=$(mktemp) && k3d kubeconfig get sae-e2e > $KUBECONFIG
-  kubectl -n e2e-detector-tracker get pods
-  kubectl -n e2e-detector-tracker port-forward svc/sae-detector-tracker-valkey 6379   # e.g. for sae-introspection
-  k3d cluster delete sae-e2e                                                         # when done
-  ```
+- Keep the deployment with `make dev`, then inspect it in `make shell` (`kubectl -n e2e-<scenario> ...`)
+  or attach tools to its valkey via `make port-forward SCENARIO=<scenario>`
 - Running inside a container (e.g. a containerized CI runner using the host's docker socket): the tests detect this
   (`/.dockerenv`) and connect the container to the k3d network. Force or disable that with `E2E_DOCKER_NETWORK_JOIN=1|0`
 
 ## Layout
 | Path | Content |
 | --- | --- |
-| `run-e2e.sh`, `bin/install-tools.sh` | Entrypoint; tool setup |
+| `Makefile`, `bin/install-tools.sh` | Entrypoint; tool setup |
+| `e2e/cli.py` | Cluster management used by the Makefile (same code as the test fixtures) |
 | `scenarios/base.values.yaml` | Overrides for every scenario (all SAE components off, no node-exporter) |
 | `scenarios/<scenario>.values.yaml` | The scenario's chart values |
 | `manifests/mediamtx.yaml` | RTSP server looping `data/traffic.mp4` as `rtsp://streaming-server:8554/video-stream` |

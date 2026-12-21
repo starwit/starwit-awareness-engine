@@ -13,7 +13,7 @@ jobs:
     runs-on: [self-hosted, linux, X64]
     timeout-minutes: 60
     env:
-      E2E_CLUSTER_NAME: sae-e2e-${{ github.run_id }}
+      CLUSTER: sae-e2e-${{ github.run_id }}
 
     steps:
       - name: Checkout
@@ -31,7 +31,7 @@ jobs:
         run: echo "${{ secrets.DOCKERHUB_TOKEN }}" | docker login -u starwit --password-stdin
 
       - name: Run e2e tests
-        run: tests/run-e2e.sh -v --import-images
+        run: make -C tests test IMPORT_IMAGES=1 ARGS=-v
 
       - name: Upload diagnostics
         if: failure()

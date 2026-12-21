@@ -17,21 +17,12 @@ from .cluster import K3dCluster
 from .helm import Helm
 from .kube import Kube
 from .model import Cluster, Deployment
+from .paths import (ARTIFACTS_DIR, CACHE_DIR, CHART_DIR, DEFAULT_CLUSTER_NAME, K3S_IMAGE,
+                    MEDIAMTX_MANIFEST, NODE_VIDEO_DIR, SCENARIOS_DIR, TEST_VIDEO, kubeconfig_path,
+                    remove_cluster_files)
 from .streams import StreamReader
 
 logger = logging.getLogger(__name__)
-
-TESTS_DIR = Path(__file__).resolve().parent.parent
-REPO_DIR = TESTS_DIR.parent
-CHART_DIR = REPO_DIR / 'helm' / 'sae'
-SCENARIOS_DIR = TESTS_DIR / 'scenarios'
-MEDIAMTX_MANIFEST = TESTS_DIR / 'manifests' / 'mediamtx.yaml'
-TEST_VIDEO = TESTS_DIR / 'data' / 'traffic.mp4'
-ARTIFACTS_DIR = TESTS_DIR / 'e2e-artifacts'
-CACHE_DIR = TESTS_DIR / '.cache'
-
-K3S_IMAGE = 'rancher/k3s:v1.34.13-k3s1'
-NODE_VIDEO_DIR = '/var/lib/sae-e2e'  # hostPath used by manifests/mediamtx.yaml
 
 _FAILED_MODULES = pytest.StashKey[set]()
 
@@ -46,7 +37,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
                     help='Keep the k3d cluster and scenario namespaces after the run (env: E2E_KEEP_CLUSTER=1)')
     group.addoption('--import-images', action='store_true', default=_env_flag('E2E_IMPORT_IMAGES'),
                     help='Pull images with the local docker daemon and import them into k3d (env: E2E_IMPORT_IMAGES=1)')
-    group.addoption('--cluster-name', default=os.environ.get('E2E_CLUSTER_NAME', 'sae-e2e'),
+    group.addoption('--cluster-name', default=os.environ.get('E2E_CLUSTER_NAME', DEFAULT_CLUSTER_NAME),
                     help='Name of the k3d cluster (env: E2E_CLUSTER_NAME)')
 
 
@@ -59,14 +50,14 @@ def pytest_runtest_makereport(item: pytest.Item, call):
 
 
 @pytest.fixture(scope='session')
-def cluster(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory) -> Iterator[Cluster]:
+def cluster(request: pytest.FixtureRequest) -> Iterator[Cluster]:
     config = request.config
     keep = config.getoption('--keep-cluster')
 
     k3d = K3dCluster(config.getoption('--cluster-name'), K3S_IMAGE)
     k3d.up()
     try:
-        kubeconfig = k3d.write_kubeconfig(tmp_path_factory.mktemp('kube') / 'config')
+        kubeconfig = k3d.write_kubeconfig(kubeconfig_path(k3d.name))
         k3d.copy_into_node(TEST_VIDEO, NODE_VIDEO_DIR)
 
         helm = Helm(kubeconfig, CACHE_DIR / 'helm')
@@ -75,10 +66,11 @@ def cluster(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFac
         yield Cluster(k3d, Kube(kubeconfig, CACHE_DIR / 'kube'), helm, config.getoption('--import-images'), keep)
     finally:
         if keep:
-            logger.info('keeping cluster %s; kubeconfig: k3d kubeconfig get %s; delete: k3d cluster delete %s',
+            logger.info('keeping cluster %s; inspect with `make shell CLUSTER=%s`, delete with `make cluster-down CLUSTER=%s`',
                         k3d.name, k3d.name, k3d.name)
         else:
             k3d.delete()
+            remove_cluster_files(k3d.name)
 
 
 def _values_files(scenario: str) -> List[Path]:

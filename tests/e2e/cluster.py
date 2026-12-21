@@ -60,6 +60,9 @@ class K3dCluster:
     def network(self) -> str:
         return f'k3d-{self.name}'
 
+    def exists(self) -> bool:
+        return self._status() is not None
+
     def _status(self) -> Optional[dict]:
         clusters = json.loads(run(['k3d', 'cluster', 'list', '-o', 'json'], quiet=True) or '[]')
         return next((c for c in clusters if c.get('name') == self.name), None)
@@ -127,6 +130,7 @@ class K3dCluster:
                     'Set E2E_DOCKER_NETWORK_JOIN=0 if the k3d API port on 127.0.0.1 is reachable from here.') from e
 
     def write_kubeconfig(self, path: Path) -> Path:
+        path.parent.mkdir(parents=True, exist_ok=True)
         kubeconfig = run(['k3d', 'kubeconfig', 'get', self.name], quiet=True)
         if self._container_id is not None:
             kubeconfig = re.sub(r'server: https://[^\s]+', f'server: https://{self.node_container}:6443', kubeconfig)
