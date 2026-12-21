@@ -28,6 +28,7 @@ make test                                # all scenarios; the cluster is deleted
 make test SCENARIO=detector-tracker      # a single scenario
 make test ARGS="-x -k content"           # extra pytest arguments
 make test IMPORT_IMAGES=0                # let k3s pull the images itself instead of importing them (see below)
+make test VERBOSE=1                      # also log commands, k3d/helm/docker output and every pod state change
 make dev                                 # like test, but keeps cluster + deployments; reruns reuse the cluster
 make shell                               # subshell with KUBECONFIG set for the cluster, e.g. `kubectl get pods -A`
 make port-forward SCENARIO=detector-tracker PORT=6380   # scenario's valkey on localhost:6380 (e.g. for sae-introspection)

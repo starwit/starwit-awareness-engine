@@ -36,7 +36,7 @@ class Helm:
         return run(['helm', *args], env=self.env, check=check, quiet=quiet, timeout=timeout, stream=stream)
 
     def build_dependencies(self, chart: Path) -> None:
-        with step('build helm chart dependencies'):
+        with step('build helm chart dependencies', heartbeat=15):
             for name, url in CHART_REPOS.items():
                 self.helm('repo', 'add', name, url, '--force-update')
             self.helm('dependency', 'build', str(chart), stream=True)

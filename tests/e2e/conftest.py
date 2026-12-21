@@ -17,7 +17,7 @@ from .cluster import K3dCluster
 from .helm import Helm
 from .kube import Kube
 from .model import Cluster, Deployment
-from .progress import PodWatcher, step
+from .progress import PodWatcher, configure_logging, step
 from .paths import (ARTIFACTS_DIR, CACHE_DIR, CHART_DIR, DEFAULT_CLUSTER_NAME, K3S_IMAGE,
                     MEDIAMTX_MANIFEST, NODE_VIDEO_DIR, SCENARIOS_DIR, TEST_VIDEO, kubeconfig_path,
                     remove_cluster_files)
@@ -38,8 +38,18 @@ def pytest_addoption(parser: pytest.Parser) -> None:
                     help='Keep the k3d cluster and scenario namespaces after the run (env: E2E_KEEP_CLUSTER=1)')
     group.addoption('--import-images', action='store_true', default=_env_flag('E2E_IMPORT_IMAGES'),
                     help='Pull images with the local docker daemon and import them into k3d (env: E2E_IMPORT_IMAGES=1)')
+    group.addoption('--verbose-log', action='store_true', default=_env_flag('E2E_VERBOSE'),
+                    help='Also log commands, tool output, pod state changes and routine events (env: E2E_VERBOSE=1)')
     group.addoption('--cluster-name', default=os.environ.get('E2E_CLUSTER_NAME', DEFAULT_CLUSTER_NAME),
                     help='Name of the k3d cluster (env: E2E_CLUSTER_NAME)')
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    verbose = config.getoption('--verbose-log')
+    if verbose:
+        # the live log handler must let the debug records of e2e.* through
+        config.option.log_cli_level = 'DEBUG'
+    configure_logging(verbose)
 
 
 @pytest.hookimpl(wrapper=True, tryfirst=True)
@@ -95,7 +105,7 @@ def deployment(request: pytest.FixtureRequest, cluster: Cluster) -> Iterator[Dep
 
     with step(f'scenario {scenario} ready'):
         # Leftovers of a previous run against a kept cluster
-        with step(f'remove leftovers in namespace {namespace}'):
+        with step(f'remove leftovers in namespace {namespace}', heartbeat=15):
             if helm.release_exists(release, namespace):
                 helm.uninstall(release, namespace)
             kube.delete_namespace(namespace)
@@ -107,7 +117,7 @@ def deployment(request: pytest.FixtureRequest, cluster: Cluster) -> Iterator[Dep
         deployment = Deployment(scenario, namespace, release, kube)
         try:
             kube.create_namespace(namespace)
-            with PodWatcher(kube, namespace):
+            with PodWatcher(kube, namespace, name_prefix=f'{release}-'):
                 with step('deploy streaming server'):
                     kube.apply(namespace, MEDIAMTX_MANIFEST)
                     kube.rollout_status(namespace, 'deployment/streaming-server')

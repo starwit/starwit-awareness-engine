@@ -95,7 +95,7 @@ class K3dCluster:
         else:
             logger.info('reusing existing k3d cluster %s', self.name)
             if status.get('serversRunning', 0) < status.get('serversCount', 1):
-                with step(f'start k3d cluster {self.name}'):
+                with step(f'start k3d cluster {self.name}', heartbeat=15):
                     run(['k3d', 'cluster', 'start', self.name, '--wait'], stream=True)
         if self._container_id is not None:
             self._join_network()
@@ -110,7 +110,7 @@ class K3dCluster:
                 '--k3s-arg', '--kubelet-arg=feature-gates=KubeletInUserNamespace=true@server:0',
                 '--k3s-arg', '--kube-proxy-arg=conntrack-max-per-core=0@server:0',
             ]
-        with step(f'create k3d cluster {self.name}'):
+        with step(f'create k3d cluster {self.name}', heartbeat=15):
             self._run_create(extra_args)
 
     def _run_create(self, extra_args: list) -> None:
@@ -173,7 +173,7 @@ class K3dCluster:
         images = sorted(set(images))
         for image in images:
             if run(['docker', 'image', 'inspect', image], check=False, quiet=True).strip() in ('', '[]'):
-                with step(f'pull {image}'):
+                with step(f'pull {image}', heartbeat=15):
                     run(['docker', 'pull', image], timeout=1800, stream=True)
         present = self._node_image_ids()
         missing = [image for image in images if present.get(_normalize_image_ref(image)) != _docker_image_id(image)]

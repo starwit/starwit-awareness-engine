@@ -9,6 +9,7 @@ import sys
 
 from .cluster import K3dCluster
 from .kube import Kube
+from .progress import configure_logging
 from .paths import CACHE_DIR, DEFAULT_CLUSTER_NAME, K3S_IMAGE, kubeconfig_path, remove_cluster_files
 
 
@@ -51,9 +52,13 @@ def main() -> None:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('command', choices=COMMANDS)
     parser.add_argument('--cluster', default=os.environ.get('E2E_CLUSTER_NAME', DEFAULT_CLUSTER_NAME))
+    parser.add_argument('--verbose', action='store_true',
+                        default=os.environ.get('E2E_VERBOSE', '').lower() in ('1', 'true', 'yes'),
+                        help='Also log commands and tool output (env: E2E_VERBOSE=1)')
     args = parser.parse_args()
     # Progress goes to stderr, so stdout only carries results (e.g. the kubeconfig path)
     logging.basicConfig(level=logging.INFO, stream=sys.stderr, format='%(message)s')
+    configure_logging(args.verbose)
     COMMANDS[args.command](K3dCluster(args.cluster, K3S_IMAGE))
 
 

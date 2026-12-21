@@ -68,7 +68,7 @@ class Kube:
     def port_forward(self, namespace: str, target: str, remote_port: int, timeout: float = 30) -> Iterator[int]:
         """Forwards a random local port to target (e.g. svc/foo) and yields the local port."""
         cmd = ['kubectl', 'port-forward', '-n', namespace, '--address', '127.0.0.1', target, f':{remote_port}']
-        logger.info('$ %s', ' '.join(cmd))
+        logger.debug('$ %s', ' '.join(cmd))
         proc = subprocess.Popen(cmd, env={**os.environ, **self.env}, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True)
         try:

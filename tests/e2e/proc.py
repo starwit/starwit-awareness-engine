@@ -22,11 +22,11 @@ def run(cmd: Sequence[str], env: Optional[Mapping[str, str]] = None, check: bool
         stream: bool = False) -> str:
     """Runs a command, returns stdout (plus stderr if include_stderr). stderr is folded into the error message on failure.
 
-    With stream=True every output line (stdout and stderr, merged) is logged as it arrives; the return value is
-    then the merged output.
+    Commands are logged at debug level (unless quiet). With stream=True every output line (stdout and stderr,
+    merged) is logged at debug level as it arrives; the return value is then the merged output.
     """
     if not quiet:
-        logger.info('$ %s', ' '.join(cmd))
+        logger.debug('$ %s', ' '.join(cmd))
     full_env = {**os.environ, **(env or {})}
     if stream:
         return _run_streaming(cmd, full_env, check, input, timeout)
@@ -47,7 +47,7 @@ def _run_streaming(cmd: Sequence[str], env: Mapping[str, str], check: bool, inpu
             lines.append(line)
             text = _ANSI_ESCAPE.sub('', line).rstrip()
             if text:
-                logger.info('  │ %s', text)
+                logger.debug('  │ %s', text)
 
     reader = threading.Thread(target=pump, daemon=True)
     reader.start()

@@ -9,6 +9,7 @@ CLUSTER       ?= sae-e2e## k3d cluster name
 SCENARIO      ?=## Scenario to run / inspect (e.g. detector-tracker); empty = all scenarios
 KEEP          ?= 0## 1 = keep cluster and deployments after `make test`
 IMPORT_IMAGES ?= 1## 1 = pull images with your docker (and its login) and import them into k3d; 0 = k3s pulls them itself
+VERBOSE       ?= 0## 1 = also log commands, tool output (k3d, helm, docker) and every pod state change
 ARGS          ?=## Extra pytest arguments, e.g. ARGS="-x -k content"
 PORT          ?= 6379## Local port for `make port-forward`
 
@@ -18,13 +19,14 @@ unexport VIRTUAL_ENV
 
 KUBECONFIG_FILE := $(CURDIR)/.kube/$(CLUSTER).yaml
 KUBE_ENV        := KUBECONFIG=$(KUBECONFIG_FILE) KUBECACHEDIR=$(CURDIR)/.cache/kube
-CLI             := poetry run python -m e2e.cli --cluster $(CLUSTER)
+CLI             := poetry run python -m e2e.cli --cluster $(CLUSTER) $(if $(filter 1 true yes,$(VERBOSE)),--verbose)
 VENV_STAMP      := .venv/.installed
 
 TEST_PATH = $(if $(SCENARIO),e2e/test_$(subst -,_,$(SCENARIO)).py,e2e)
 PYTEST_FLAGS = --cluster-name $(CLUSTER) \
 	$(if $(filter 1 true yes,$(KEEP)),--keep-cluster) \
-	$(if $(filter 1 true yes,$(IMPORT_IMAGES)),--import-images)
+	$(if $(filter 1 true yes,$(IMPORT_IMAGES)),--import-images) \
+	$(if $(filter 1 true yes,$(VERBOSE)),--verbose-log)
 
 .PHONY: help tools deps test dev cluster-up cluster-down cluster-status shell port-forward clean clean-all
 
