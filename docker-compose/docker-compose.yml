@@ -71,6 +71,14 @@ services:
       valkey:
         condition: service_healthy
 
+  api:
+    image: ${IMAGE_REGISTRY}/sae-api:${API_VERSION}
+    volumes:
+      - ./api/api.settings.yaml:/code/settings.yaml
+    depends_on:
+      valkey:
+        condition: service_healthy
+
 networks:
   default:
     name: sae
