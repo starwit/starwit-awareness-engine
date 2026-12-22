@@ -4,9 +4,9 @@ SHELL := bash
 .SHELLFLAGS := -euo pipefail -c
 .DEFAULT_GOAL := help
 
-# ---- Variables (override on the command line, e.g. `make test SCENARIO=detector-tracker KEEP=1`)
+# ---- Variables (override on the command line, e.g. `make test SCENARIO=baseline KEEP=1`)
 CLUSTER       ?= sae-e2e## k3d cluster name
-SCENARIO      ?=## Scenario to run / inspect (e.g. detector-tracker); empty = all scenarios
+SCENARIO      ?=## Scenario to run / inspect (e.g. baseline); empty = all scenarios
 KEEP          ?= 0## 1 = keep cluster and deployments after `make test`
 IMPORT_IMAGES ?= 1## 1 = pull images with your docker (and its login) and import them into k3d; 0 = k3s pulls them itself
 VERBOSE       ?= 0## 1 = also log commands, tool output (k3d, helm, docker) and every pod state change
@@ -72,7 +72,7 @@ shell: tools deps ## Start a shell with KUBECONFIG etc. set for the cluster (exi
 	@bin/e2e-shell.sh $(CLUSTER) $(KUBECONFIG_FILE) $(CURDIR)/.cache/kube
 
 port-forward: tools deps ## Forward the valkey of SCENARIO to localhost:PORT (e.g. for sae-introspection)
-	@[[ -n "$(SCENARIO)" ]] || { echo "set SCENARIO, e.g. make port-forward SCENARIO=detector-tracker" >&2; exit 1; }
+	@[[ -n "$(SCENARIO)" ]] || { echo "set SCENARIO, e.g. make port-forward SCENARIO=baseline" >&2; exit 1; }
 	@$(CLI) kubeconfig >/dev/null
 	$(KUBE_ENV) kubectl port-forward -n e2e-$(SCENARIO) svc/sae-$(SCENARIO)-valkey $(PORT):6379
 

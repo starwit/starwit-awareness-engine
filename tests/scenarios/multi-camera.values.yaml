@@ -1,0 +1,158 @@
+# Scenario multi-camera: several cameras share one detector and tracker, shaped like a production deployment.
+#
+#   per camera: [position-source] -> video-source -> object-detector -> object-tracker -> geo-mapper -> redis-writer
+#
+# Each camera uses another geo-mapper mode:
+#   CamMapped       static position, mode map (detections are projected onto the ground)
+#   CamCopied       static position, mode copy (detections get the camera position)
+#   CamPassthrough  no position, mode passthrough (messages are forwarded unaltered)
+# The CamelCase ids also check that the chart lower-cases instance names for Kubernetes resources.
+#
+# Differences from production:
+# - CPU detector with yolov8n (production uses custom weights on a GPU); all cameras read the same test video
+# - camera geometry and coordinates are made up, so mapped coordinates are plausible, not correct
+# - the "backend" valkey of redis-writer is the scenario's own valkey (target prefix saeoutput)
+
+valkey:
+  resources:
+    limits:
+      cpu: 500m
+      memory: 2048Mi
+    requests:
+      cpu: 250m
+      memory: 512Mi
+
+positionSource:
+  enabled: true
+  instances:
+    - name: CamMapped
+      settingsYaml:
+        log_level: INFO
+        redis:
+          stream_id: CamMapped
+        position_source:
+          type: static
+          lat: 50.0
+          lon: 8.0
+    - name: CamCopied
+      settingsYaml:
+        log_level: INFO
+        redis:
+          stream_id: CamCopied
+        position_source:
+          type: static
+          lat: 50.01
+          lon: 8.01
+
+videoSource:
+  enabled: true
+  instances:
+    - name: CamMapped
+      settingsYaml:
+        id: CamMapped
+        uri: rtsp://streaming-server:8554/video-stream
+        max_fps: 5
+        scale_width: 960
+        jpeg_quality: 90
+        log_level: INFO
+        camera_position_source:
+          stream_id: positionsource:CamMapped
+          drop_frames_if_no_position: false
+    - name: CamCopied
+      settingsYaml:
+        id: CamCopied
+        uri: rtsp://streaming-server:8554/video-stream
+        max_fps: 5
+        scale_width: 960
+        jpeg_quality: 90
+        log_level: INFO
+        camera_position_source:
+          stream_id: positionsource:CamCopied
+          drop_frames_if_no_position: false
+    - name: CamPassthrough
+      settingsYaml:
+        id: CamPassthrough
+        uri: rtsp://streaming-server:8554/video-stream
+        max_fps: 5
+        scale_width: 960
+        jpeg_quality: 90
+        log_level: INFO
+
+objectDetector:
+  enabled: true
+  settingsYaml:
+    log_level: INFO
+    model:
+      weights_path: yolov8n.pt
+      device: cpu
+      nms_agnostic: true
+      inference_size: [ 384, 640 ]
+      classes: [ 0, 1, 2, 3, 5, 7 ]
+    drop_edge_detections: true
+    redis:
+      stream_ids:
+        - CamMapped
+        - CamCopied
+        - CamPassthrough
+
+objectTracker:
+  enabled: true
+  streamIds:
+    - CamMapped
+    - CamCopied
+    - CamPassthrough
+  settingsYaml:
+    log_level: INFO
+    tracker_algorithm: OCSORT
+    tracker_config:
+      det_thresh: 0.2
+      max_age: 30
+      min_hits: 3
+      asso_threshold: 0.3
+      delta_t: 3
+      asso_func: iou
+      inertia: 0.2
+      use_byte: false
+      Q_xy_scaling: 1
+      Q_s_scaling: 1
+
+geoMapper:
+  enabled: true
+  settingsYaml:
+    log_level: INFO
+    cameras:
+      - stream_id: CamMapped
+        mode: map
+        view_x_deg: 80
+        image_width_px: 3840
+        image_height_px: 2160
+        elevation_m: 9.0
+        tilt_deg: 65.0
+        roll_deg: 0.0
+        heading_deg: 90.0
+        brown_distortion_k1: -0.2
+        brown_distortion_k2: 0.05
+      - stream_id: CamCopied
+        mode: copy
+      - stream_id: CamPassthrough
+        mode: passthrough
+
+redisWriter:
+  enabled: true
+  instances:
+    - name: backend
+      settingsYaml:
+        log_level: INFO
+        target_redis:
+          host: sae-multi-camera-valkey
+          port: 6379
+          buffer_length: 1000
+          target_stream_maxlen: 1000
+          tls: false
+        mapping_config:
+          - source: geomapper:CamMapped
+            target: saeoutput:CamMapped
+          - source: geomapper:CamCopied
+            target: saeoutput:CamCopied
+          - source: geomapper:CamPassthrough
+            target: saeoutput:CamPassthrough

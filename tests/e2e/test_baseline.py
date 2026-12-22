@@ -1,7 +1,7 @@
-"""Scenario: video-source -> object-detector (CPU) -> object-tracker on a looped traffic video."""
+"""Scenario baseline: video-source -> object-detector (CPU) -> object-tracker on a looped traffic video."""
 from harness.checks import assert_pods_healthy, assert_streams_flow, object_id_counts
 
-SCENARIO = 'detector-tracker'
+SCENARIO = 'baseline'
 
 VIDEO_STREAM = 'videosource:stream1'
 DETECTOR_STREAM = 'objectdetector:stream1'

@@ -7,7 +7,7 @@ import subprocess
 import time
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterator, List
+from typing import Iterator, List, Optional
 
 from .proc import run
 
@@ -42,6 +42,12 @@ class Kube:
 
     def pods(self, namespace: str) -> List[dict]:
         return json.loads(self.kubectl('get', 'pods', '-n', namespace, '-o', 'json', quiet=True))['items']
+
+    def get(self, namespace: str, kind: str, name: str) -> Optional[dict]:
+        """The resource as a dict, or None if it doesn't exist."""
+        out = self.kubectl('get', kind, name, '-n', namespace, '-o', 'json', '--ignore-not-found',
+                           check=False, quiet=True)
+        return json.loads(out) if out.strip() else None
 
     def dump_diagnostics(self, namespace: str, target_dir: Path) -> None:
         """Writes pod state, events and all container logs of a namespace into target_dir."""

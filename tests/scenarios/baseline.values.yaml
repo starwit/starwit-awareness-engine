@@ -1,4 +1,4 @@
-# Scenario: video-source -> object-detector (CPU) -> object-tracker
+# Scenario baseline: video-source -> object-detector (CPU) -> object-tracker (the minimal pipeline)
 
 videoSource:
   enabled: true

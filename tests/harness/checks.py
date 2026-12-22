@@ -1,6 +1,9 @@
-"""Reusable assertions for scenarios."""
+"""Reusable assertions and helpers for scenarios."""
+import math
 from collections import Counter
 from typing import Iterable, List
+
+from visionapi.sae_pb2 import Detection
 
 from .model import Deployment
 from .streams import Collected
@@ -39,3 +42,15 @@ def assert_streams_flow(collected: Collected, streams: Iterable[str], min_messag
 
 def object_id_counts(collected: Collected, stream: str) -> Counter:
     return Counter(d.object_id for msg in collected.get(stream, []) for d in msg.detections)
+
+
+def detections(collected: Collected, stream: str) -> List[Detection]:
+    return [d for msg in collected.get(stream, []) for d in msg.detections]
+
+
+def distance_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Great-circle distance (haversine) in meters."""
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    a = (math.sin((phi2 - phi1) / 2) ** 2
+         + math.cos(phi1) * math.cos(phi2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2)
+    return 2 * 6_371_000 * math.asin(math.sqrt(a))
