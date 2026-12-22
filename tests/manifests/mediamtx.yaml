@@ -1,0 +1,70 @@
+# RTSP server that loops the test video (same setup as docker-compose/streaming-server).
+# The video is copied into the k3d node at /var/lib/sae-e2e/traffic.mp4 by the test harness.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: streaming-server-config
+data:
+  mediamtx.yml: |
+    paths:
+      video-stream:
+        runOnDemand: ffmpeg -re -stream_loop -1 -i /video/traffic.mp4 -c copy -f rtsp rtsp://localhost:$RTSP_PORT/$MTX_PATH
+        runOnDemandRestart: yes
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: streaming-server
+  labels:
+    app.kubernetes.io/name: streaming-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: streaming-server
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: streaming-server
+    spec:
+      containers:
+        - name: mediamtx
+          image: bluenviron/mediamtx:1.18.0-ffmpeg
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: MTX_PROTOCOLS
+              value: tcp
+          ports:
+            - name: rtsp
+              containerPort: 8554
+          readinessProbe:
+            tcpSocket:
+              port: 8554
+            periodSeconds: 2
+          volumeMounts:
+            - name: config
+              mountPath: /mediamtx.yml
+              subPath: mediamtx.yml
+            - name: video
+              mountPath: /video
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: streaming-server-config
+        - name: video
+          hostPath:
+            path: /var/lib/sae-e2e
+            type: Directory
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: streaming-server
+spec:
+  selector:
+    app.kubernetes.io/name: streaming-server
+  ports:
+    - name: rtsp
+      port: 8554
+      targetPort: rtsp

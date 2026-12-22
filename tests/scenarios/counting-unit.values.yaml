@@ -1,0 +1,182 @@
+# Scenario counting-unit: a roadside traffic counting unit, i.e. one device with one camera and the full feature set
+# (geo-mapping, forwarding to a backend, anonymized frames, training-data sampling, api).
+#
+#   position-source (static) --> video-source -> object-detector -> object-tracker -> geo-mapper (map) -> redis-writer
+#                                                     |-> frame-anonymizer -> api (frame forwarding)
+#                                                     '-> detection-sampler
+#
+# Differences from production:
+# - CPU detector with yolov8n (production uses custom weights on a GPU)
+# - camera geometry and coordinates are made up, so mapped coordinates are plausible, not correct
+# - the "backend" valkey of redis-writer and api is the scenario's own valkey; redis-writer therefore writes to
+#   another prefix (backend-geomapper) instead of the source stream name, which would feed back into itself
+# - api forwards a frame every 5 s instead of every few minutes
+
+positionSource:
+  enabled: true
+  instances:
+    - name: self
+      settingsYaml:
+        log_level: INFO
+        redis:
+          stream_id: self
+        position_source:
+          type: static
+          lat: 50.0
+          lon: 8.0
+
+videoSource:
+  enabled: true
+  instances:
+    - name: roadside-cam
+      settingsYaml:
+        id: roadside-cam
+        uri: rtsp://streaming-server:8554/video-stream
+        max_fps: 5
+        scale_width: 1280
+        jpeg_quality: 90
+        log_level: INFO
+        camera_position_source:
+          stream_id: positionsource:self
+          drop_frames_if_no_position: true
+
+objectDetector:
+  enabled: true
+  restart:
+    enabled: true
+    schedule: "0 0 30 2 *"  # never fires (30 Feb): renders the CronJob without restarting pods during a test run
+  settingsYaml:
+    log_level: INFO
+    model:
+      weights_path: yolov8n.pt
+      device: cpu
+      nms_agnostic: true
+      inference_size: [ 384, 640 ]
+      classes: [ 0, 1, 2, 5, 7 ]
+    drop_edge_detections: false
+    redis:
+      stream_ids:
+        - roadside-cam
+
+objectTracker:
+  enabled: true
+  streamIds:
+    - roadside-cam
+  settingsYaml:
+    log_level: INFO
+    tracker_algorithm: OCSORT
+    tracker_config:
+      det_thresh: 0.2
+      max_age: 30
+      min_hits: 3
+      asso_threshold: 0.3
+      delta_t: 3
+      asso_func: iou
+      inertia: 0.2
+      use_byte: false
+      Q_xy_scaling: 1
+      Q_s_scaling: 1
+
+geoMapper:
+  enabled: true
+  settingsYaml:
+    log_level: INFO
+    cameras:
+      - stream_id: roadside-cam
+        mode: map
+        view_x_deg: 75
+        image_width_px: 2560
+        image_height_px: 1440
+        elevation_m: 6.0
+        tilt_deg: 70.0
+        roll_deg: 0.0
+        heading_deg: 180.0
+        brown_distortion_k1: -0.2
+        brown_distortion_k2: 0.05
+        brown_distortion_k3: 0
+        remove_unmapped_detections: false
+        ignore_edge_detections: true
+        mapping_area:  # ~1 km box around the camera position ([lon, lat])
+          type: Polygon
+          coordinates: [[[7.993, 49.9955], [8.007, 49.9955], [8.007, 50.0045], [7.993, 50.0045], [7.993, 49.9955]]]
+
+redisWriter:
+  enabled: true
+  instances:
+    - name: backend
+      settingsYaml:
+        log_level: INFO
+        target_redis:
+          host: sae-counting-unit-valkey
+          port: 6379
+          buffer_length: 10
+          target_stream_maxlen: 100
+          tls: false
+          b64_encode: false
+        mapping_config:
+          - source: geomapper:roadside-cam
+            target: backend-geomapper:roadside-cam
+
+detectionSampler:
+  enabled: true
+  instances:
+    - name: training-data
+      settingsYaml:
+        log_level: INFO
+        filters:
+          - name: non_car_vehicles
+            match_detection:
+              class_id_in: [5, 7]
+              width_above: 0.075
+              is_edge: false
+            cooldown: 1m
+          - name: low_confidence_cars
+            match_detection:
+              class_id_in: [2]
+              confidence_below: 0.6
+              width_above: 0.05
+              is_edge: false
+            cooldown: 1m
+          - name: motorcycles
+            match_detection:
+              class_id_in: [3]
+              is_edge: false
+            cooldown: 1m
+          - name: any_car  # test only: makes sure the sampler produces output within the test's time budget
+            match_detection:
+              class_id_in: [2]
+            cooldown: 10s
+        redis:
+          stream_id: roadside-cam
+          input_stream_prefix: objectdetector
+          output_stream_prefix: detectionselector
+
+frameAnonymizer:
+  enabled: true
+  instances:
+    - name: roadside-cam
+      settingsYaml:
+        log_level: INFO
+        anonymization:
+          class_ids: [0, 2, 3, 5, 7]
+          blur_strength: 0.08
+          jpeg_quality: 95
+        redis:
+          stream_id: roadside-cam
+          input_stream_prefix: objectdetector
+          output_stream_prefix: frameanonymizer
+
+api:
+  enabled: true
+  settingsYaml:
+    log_level: INFO
+    instance_id: roadside-cam
+    backend_valkey:
+      host: sae-counting-unit-valkey
+      port: 6379
+    event_reporting:
+      output_stream_prefix: saeapi-event
+    frame_forwarding:
+      video_source_stream_prefix: frameanonymizer
+      output_stream_prefix: saeapi-frame
+      poll_interval_s: 5

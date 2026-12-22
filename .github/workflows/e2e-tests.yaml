@@ -1,0 +1,42 @@
+name: Helm chart e2e tests
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-tests-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    name: Run e2e scenarios
+    runs-on: [self-hosted, linux, X64]
+    timeout-minutes: 60
+    env:
+      CLUSTER: sae-e2e-${{ github.run_id }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Poetry
+        run: pip install "poetry>=2.0,<3.0"
+
+      - name: Login to Docker Hub (avoids pull rate limits)
+        run: echo "${{ secrets.DOCKERHUB_TOKEN }}" | docker login -u starwit --password-stdin
+
+      - name: Run e2e tests
+        run: make -C tests test IMPORT_IMAGES=1 ARGS=-v
+
+      - name: Upload diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-artifacts
+          path: tests/e2e-artifacts/
+          if-no-files-found: ignore

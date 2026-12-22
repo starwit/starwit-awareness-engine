@@ -1,0 +1,18 @@
+# Overrides shared by every e2e scenario (applied before the scenario's own values file).
+# Every SAE component is disabled here; scenarios enable what they need.
+
+videoSource:
+  enabled: false
+objectDetector:
+  enabled: false
+objectTracker:
+  enabled: false
+
+prometheus:
+  # node-exporter is a DaemonSet with hostNetwork and hostPort 9100: it would clash between
+  # scenario namespaces and with anything listening on the developer's machine
+  prometheus-node-exporter:
+    enabled: false
+  server:
+    persistentVolume:
+      enabled: false
