@@ -1,5 +1,5 @@
 """Scenario: video-source -> object-detector (CPU) -> object-tracker on a looped traffic video."""
-from .checks import assert_pods_healthy, assert_streams_flow, object_id_counts
+from harness.checks import assert_pods_healthy, assert_streams_flow, object_id_counts
 
 SCENARIO = 'detector-tracker'
 

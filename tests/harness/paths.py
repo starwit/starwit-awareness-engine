@@ -1,4 +1,4 @@
-"""Paths and constants shared by the pytest fixtures and the CLI (e2e/cli.py)."""
+"""Paths and constants shared by the pytest fixtures and the CLI (harness/cli.py)."""
 import shutil
 from pathlib import Path
 

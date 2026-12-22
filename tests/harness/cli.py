@@ -1,6 +1,6 @@
 """Cluster management for the Makefile (shares the cluster logic with the pytest fixtures).
 
-    python -m e2e.cli up|down|status|kubeconfig [--cluster NAME]
+    python -m harness.cli up|down|status|kubeconfig [--cluster NAME]
 """
 import argparse
 import logging
@@ -48,7 +48,7 @@ COMMANDS = {'up': _up, 'down': _down, 'status': _status, 'kubeconfig': _kubeconf
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog='python -m e2e.cli', description=__doc__,
+    parser = argparse.ArgumentParser(prog='python -m harness.cli', description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('command', choices=COMMANDS)
     parser.add_argument('--cluster', default=os.environ.get('E2E_CLUSTER_NAME', DEFAULT_CLUSTER_NAME))

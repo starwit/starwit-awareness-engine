@@ -59,23 +59,28 @@ Only `helm dependency build` writes to `helm/sae/charts/` (gitignored).
   (`/.dockerenv`) and connect the container to the k3d network. Force or disable that with `E2E_DOCKER_NETWORK_JOIN=1|0`
 
 ## Layout
+The tests are in `e2e/`, everything they use to set up and inspect a cluster is in the `harness` package.
+
 | Path | Content |
 | --- | --- |
 | `Makefile`, `bin/install-tools.sh` | Entrypoint; tool setup |
-| `e2e/cli.py` | Cluster management used by the Makefile (same code as the test fixtures) |
+| `e2e/conftest.py` | Fixtures: cluster (per session), deployment + Valkey access (per scenario module) |
+| `e2e/test_<scenario>.py` | One module per scenario |
+| `harness/checks.py` | Reusable assertions |
+| `harness/cli.py` | Cluster management used by the Makefile (same code as the test fixtures) |
+| `harness/cluster.py`, `helm.py`, `kube.py` | Wrappers around k3d, Helm and kubectl |
+| `harness/streams.py` | Reading the Valkey streams of a scenario |
+| `harness/progress.py`, `proc.py`, `paths.py`, `model.py` | Logging and progress, running commands, paths and constants, shared types |
 | `scenarios/base.values.yaml` | Overrides for every scenario (all SAE components off, no node-exporter) |
 | `scenarios/<scenario>.values.yaml` | The scenario's chart values |
 | `manifests/mediamtx.yaml` | RTSP server looping `data/traffic.mp4` as `rtsp://streaming-server:8554/video-stream` |
-| `e2e/conftest.py` | Fixtures: cluster (per session), deployment + Valkey access (per scenario module) |
-| `e2e/checks.py` | Reusable assertions |
-| `e2e/test_<scenario>.py` | One module per scenario |
 | `data/` | Test video ([license](data/LICENSE.md)) |
 
 ## Adding a scenario
 1. Add `scenarios/<name>.values.yaml` and enable the components you need (all are off in `base.values.yaml`).
    Use `rtsp://streaming-server:8554/video-stream` as the video source URI
 2. Add `e2e/test_<name_with_underscores>.py` with `SCENARIO = '<name>'` and tests using the `deployment` and `streams`
-   fixtures plus the helpers in `e2e/checks.py` (see `e2e/test_detector_tracker.py`). Start with `assert_pods_healthy`
+   fixtures plus the helpers in `harness/checks.py` (see `e2e/test_detector_tracker.py`). Start with `assert_pods_healthy`
    and call it again in the module's last test, which catches pods that restarted while the other tests ran
 
 Each scenario gets its own namespace `e2e-<name>` and release `sae-<name>`.

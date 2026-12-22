@@ -23,7 +23,8 @@ ONCE_REASONS = {'Unhealthy'}
 
 def configure_logging(verbose: bool) -> None:
     """Verbose mode logs the details at debug level: commands, tool output, pod state changes, routine events."""
-    logging.getLogger('e2e').setLevel(logging.DEBUG if verbose else logging.INFO)
+    for name in ('harness', 'e2e'):  # helpers and the fixtures in e2e/conftest.py
+        logging.getLogger(name).setLevel(logging.DEBUG if verbose else logging.INFO)
 
 
 def format_duration(seconds: float) -> str:

@@ -19,7 +19,7 @@ unexport VIRTUAL_ENV
 
 KUBECONFIG_FILE := $(CURDIR)/.kube/$(CLUSTER).yaml
 KUBE_ENV        := KUBECONFIG=$(KUBECONFIG_FILE) KUBECACHEDIR=$(CURDIR)/.cache/kube
-CLI             := poetry run python -m e2e.cli --cluster $(CLUSTER) $(if $(filter 1 true yes,$(VERBOSE)),--verbose)
+CLI             := poetry run python -m harness.cli --cluster $(CLUSTER) $(if $(filter 1 true yes,$(VERBOSE)),--verbose)
 VENV_STAMP      := .venv/.installed
 
 TEST_PATH = $(if $(SCENARIO),e2e/test_$(subst -,_,$(SCENARIO)).py,e2e)

@@ -13,15 +13,15 @@ from typing import Iterator, List
 import pytest
 import valkey
 
-from .cluster import K3dCluster
-from .helm import Helm
-from .kube import Kube
-from .model import Cluster, Deployment
-from .progress import PodWatcher, configure_logging, step
-from .paths import (ARTIFACTS_DIR, CACHE_DIR, CHART_DIR, DEFAULT_CLUSTER_NAME, K3S_IMAGE,
+from harness.cluster import K3dCluster
+from harness.helm import Helm
+from harness.kube import Kube
+from harness.model import Cluster, Deployment
+from harness.progress import PodWatcher, configure_logging, step
+from harness.paths import (ARTIFACTS_DIR, CACHE_DIR, CHART_DIR, DEFAULT_CLUSTER_NAME, K3S_IMAGE,
                     MEDIAMTX_MANIFEST, NODE_VIDEO_DIR, SCENARIOS_DIR, TEST_VIDEO, kubeconfig_path,
                     remove_cluster_files)
-from .streams import StreamReader
+from harness.streams import StreamReader
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +47,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 def pytest_configure(config: pytest.Config) -> None:
     verbose = config.getoption('--verbose-log')
     if verbose:
-        # the live log handler must let the debug records of e2e.* through
+        # the live log handler must let the debug records of harness.* and e2e.* through
         config.option.log_cli_level = 'DEBUG'
     configure_logging(verbose)
 
