@@ -28,6 +28,10 @@ class Kube:
     def namespace_exists(self, namespace: str) -> bool:
         return self.kubectl('get', 'namespace', namespace, check=False, quiet=True).strip() != ''
 
+    def namespaces(self, prefix: str = '') -> List[str]:
+        names = self.kubectl('get', 'namespaces', '-o', 'jsonpath={.items[*].metadata.name}', quiet=True).split()
+        return [name for name in names if name.startswith(prefix)]
+
     def create_namespace(self, namespace: str) -> None:
         self.kubectl('create', 'namespace', namespace)
 

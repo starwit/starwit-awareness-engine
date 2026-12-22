@@ -26,6 +26,7 @@ from harness.streams import StreamReader
 logger = logging.getLogger(__name__)
 
 _FAILED_MODULES = pytest.StashKey[set]()
+SCENARIO_NAMESPACE_PREFIX = 'e2e-'
 
 
 def _env_flag(name: str) -> bool:
@@ -92,23 +93,30 @@ def _values_files(scenario: str) -> List[Path]:
     return [SCENARIOS_DIR / 'base.values.yaml', scenario_values]
 
 
+def _remove_all_scenarios(kube: Kube, helm: Helm) -> None:
+    for namespace in kube.namespaces(SCENARIO_NAMESPACE_PREFIX):
+        with step(f'remove deployed scenario in namespace {namespace}', heartbeat=15):
+            # uninstall first: the chart has cluster-scoped resources a namespace deletion would leave behind
+            for release in helm.releases(namespace):
+                helm.uninstall(release, namespace)
+            kube.delete_namespace(namespace)
+
+
 @pytest.fixture(scope='module')
 def deployment(request: pytest.FixtureRequest, cluster: Cluster) -> Iterator[Deployment]:
     scenario = getattr(request.module, 'SCENARIO', None)
     if scenario is None:
         raise RuntimeError(f'{request.module.__name__} must define SCENARIO')
-    namespace, release = f'e2e-{scenario}', f'sae-{scenario}'
+    namespace, release = f'{SCENARIO_NAMESPACE_PREFIX}{scenario}', f'sae-{scenario}'
     values_files = _values_files(scenario)
     kube, helm = cluster.kube, cluster.helm
     artifacts = ARTIFACTS_DIR / scenario
     shutil.rmtree(artifacts, ignore_errors=True)
 
     with step(f'scenario {scenario} ready'):
-        # Leftovers of a previous run against a kept cluster
-        with step(f'remove leftovers in namespace {namespace}', heartbeat=15):
-            if helm.release_exists(release, namespace):
-                helm.uninstall(release, namespace)
-            kube.delete_namespace(namespace)
+        # Only one scenario runs at a time (memory on build agents): remove every scenario still deployed,
+        # e.g. the previous module's with --keep-cluster or leftovers of an earlier run against a kept cluster
+        _remove_all_scenarios(kube, helm)
 
         if cluster.import_images:
             images = helm.images(release, CHART_DIR, values_files) + ['bluenviron/mediamtx:1.18.0-ffmpeg']

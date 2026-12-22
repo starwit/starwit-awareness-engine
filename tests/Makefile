@@ -7,7 +7,7 @@ SHELL := bash
 # ---- Variables (override on the command line, e.g. `make test SCENARIO=baseline KEEP=1`)
 CLUSTER       ?= sae-e2e## k3d cluster name
 SCENARIO      ?=## Scenario to run / inspect (e.g. baseline); empty = all scenarios
-KEEP          ?= 0## 1 = keep cluster and deployments after `make test`
+KEEP          ?= 0## 1 = keep cluster and the last scenario's deployment after `make test`
 IMPORT_IMAGES ?= 1## 1 = pull images with your docker (and its login) and import them into k3d; 0 = k3s pulls them itself
 VERBOSE       ?= 0## 1 = also log commands, tool output (k3d, helm, docker) and every pod state change
 ARGS          ?=## Extra pytest arguments, e.g. ARGS="-x -k content"
@@ -53,7 +53,7 @@ test: tools deps ## Run the scenarios (SCENARIO=<name> for one); deletes the clu
 	poetry run pytest $(TEST_PATH) $(PYTEST_FLAGS) $(ARGS)
 
 dev: KEEP := 1
-dev: test ## Like test, but keeps cluster and deployments (reruns reuse the cluster)
+dev: test ## Like test, but keeps cluster and the last scenario's deployment (reruns reuse the cluster)
 
 cluster-up: tools deps ## Create (or start) the cluster without running tests
 	@$(CLI) up >/dev/null

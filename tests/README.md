@@ -40,7 +40,7 @@ make test SCENARIO=baseline              # a single scenario
 make test ARGS="-x -k content"           # extra pytest arguments
 make test IMPORT_IMAGES=0                # let k3s pull the images itself instead of importing them (see below)
 make test VERBOSE=1                      # also log commands, k3d/helm/docker output and every pod state change
-make dev                                 # like test, but keeps cluster + deployments; reruns reuse the cluster
+make dev                                 # like test, but keeps cluster + the last scenario's deployment; reruns reuse the cluster
 make shell                               # subshell with KUBECONFIG set for the cluster, e.g. `kubectl get pods -A`
 make port-forward SCENARIO=baseline PORT=6380           # scenario's valkey on localhost:6380 (e.g. for sae-introspection)
 make cluster-status                      # is the cluster up, which scenario pods run
@@ -94,4 +94,6 @@ The tests are in `e2e/`, everything they use to set up and inspect a cluster is 
    fixtures plus the helpers in `harness/checks.py` (see `e2e/test_baseline.py`). Start with `assert_pods_healthy`
    and call it again in the module's last test, which catches pods that restarted while the other tests ran
 
-Each scenario gets its own namespace `e2e-<name>` and release `sae-<name>`.
+Each scenario gets its own namespace `e2e-<name>` and release `sae-<name>`. Only one scenario is deployed at a time:
+before a scenario is installed, every `e2e-*` namespace (and the releases in it) is removed, which keeps the memory
+use of a run at that of the largest scenario. With `KEEP=1` / `make dev` the last scenario stays deployed.

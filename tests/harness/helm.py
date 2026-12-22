@@ -41,8 +41,8 @@ class Helm:
                 self.helm('repo', 'add', name, url, '--force-update')
             self.helm('dependency', 'build', str(chart), stream=True)
 
-    def release_exists(self, release: str, namespace: str) -> bool:
-        return self.helm('status', release, '-n', namespace, check=False, quiet=True).strip() != ''
+    def releases(self, namespace: str) -> List[str]:
+        return self.helm('list', '-n', namespace, '-q', '-a', quiet=True).split()
 
     def uninstall(self, release: str, namespace: str) -> None:
         self.helm('uninstall', release, '-n', namespace, '--wait', '--ignore-not-found')
